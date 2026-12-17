@@ -6,9 +6,8 @@ namespace core::ui::menu
     bool isOpen();
     void setOpen(bool open);
     void toggle();
+    void resetWindow();
 
     void draw();
-    void drawStatusOverlay();
-    void drawFpsOverlay();
 
 } // namespace core::ui::menu

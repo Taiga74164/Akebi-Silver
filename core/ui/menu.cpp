@@ -7,6 +7,7 @@
 #include "core/feature/feature_manager.h"
 #include "core/input.h"
 #include "core/settings.h"
+#include "core/ui/overlay.h"
 #include "core/ui/theme.h"
 #include "core/ui/widgets.h"
 
@@ -40,6 +41,7 @@ namespace core::ui::menu
         };
 
         std::atomic<bool> g_open{false};
+        bool g_resetWindow = false;
         std::size_t g_section = 0;
 
         int enabledCount(const features::Section& section)
@@ -98,12 +100,12 @@ namespace core::ui::menu
             constexpr float logoGap = 24.0f;
             constexpr float tabGap = 8.0f;
             const float space = height - headerHeight - footerHeight;
-            const float rowHeight = ImClamp(
-                ImFloor((space - logoGap - (count - 1) * tabGap) / count), 42.0f, 50.0f);
+            const float rowHeight =
+                ImClamp(ImFloor((space - logoGap - (count - 1) * tabGap) / count), 42.0f, 50.0f);
             const float tabsTop = headerHeight + ImClamp(space - count * rowHeight, 0.0f, logoGap);
             const float available = ImMax(1.0f, height - tabsTop - footerHeight);
-            const float gap = ImClamp(
-                (available - count * rowHeight) / ImMax(1.0f, count - 1.0f), 0.0f, tabGap);
+            const float gap =
+                ImClamp((available - count * rowHeight) / ImMax(1.0f, count - 1.0f), 0.0f, tabGap);
             ImGui::SetCursorPosY(tabsTop);
             if (count * rowHeight <= available) ImGui::SetNextWindowScroll({0, 0});
             ImGui::BeginChild(
@@ -197,9 +199,8 @@ namespace core::ui::menu
             ImGui::SetItemTooltip("Manage profiles (%s)", profile.c_str());
 
             const ImVec2 headerEnd = ImGui::GetWindowPos() + ImVec2(0, headerHeight - 1.0f);
-            ImGui::GetWindowDrawList()->AddLine(headerEnd + ImVec2(inset, 0),
-                                                headerEnd + ImVec2(width - inset, 0),
-                                                theme::border);
+            ImGui::GetWindowDrawList()->AddLine(
+                headerEnd + ImVec2(inset, 0), headerEnd + ImVec2(width - inset, 0), theme::border);
             ImGui::SetCursorPos({0, headerHeight});
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {inset, panelSpacing + 4.0f});
             ImGui::BeginChild(
@@ -256,9 +257,14 @@ namespace core::ui::menu
         setOpen(!g_open);
     }
 
+    void resetWindow()
+    {
+        g_resetWindow = true;
+    }
+
     void draw()
     {
-        if (!g_open || features::sections().empty()) return;
+        if (!g_open || overlay::editing() || features::sections().empty()) return;
         g_section = ImMin(g_section, features::sections().size() - 1);
 
         const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -267,7 +273,14 @@ namespace core::ui::menu
         const ImVec2 upper = lower + viewport->WorkSize;
         const ImVec2 minimum = ImMin(minimumSize, viewport->WorkSize);
         ImVec2 maximum = viewport->WorkSize;
-        if (const ImGuiWindow* window = ImGui::FindWindowByName("Silver Palace"))
+        if (g_resetWindow)
+        {
+            const ImVec2 size = ImMin(defaultSize, maximum);
+            ImGui::SetNextWindowSize(size);
+            ImGui::SetNextWindowPos(viewport->GetWorkCenter() - size * 0.5f);
+            g_resetWindow = false;
+        }
+        else if (const ImGuiWindow* window = ImGui::FindWindowByName("Silver Palace"))
         {
             // Recover a saved or dragged window after the game resolution changes.
             const ImVec2 size = ImClamp(window->SizeFull, minimum, maximum);
@@ -286,10 +299,12 @@ namespace core::ui::menu
         ImGui::SetNextWindowScroll({0, 0});
 
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0f, 0.0f});
+        const auto lockFlags =
+            settings::menuLocked() ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0;
         const bool visible =
             ImGui::Begin("Silver Palace",
                          nullptr,
-                         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
+                         lockFlags | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
         if (visible)
@@ -300,54 +315,6 @@ namespace core::ui::menu
             drawContent(layout);
         }
         ImGui::End();
-    }
-
-    void drawStatusOverlay()
-    {
-        std::vector<std::string> lines;
-        for (const auto& feature : features::all())
-        {
-            if (feature->info().toggleable && feature->isEnabled())
-                lines.push_back(feature->statusText());
-        }
-        if (lines.empty()) return;
-
-        constexpr ImGuiWindowFlags flags =
-            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
-            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
-            ImGuiWindowFlags_AlwaysAutoResize;
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos({viewport->WorkPos.x + 12.0f, viewport->WorkPos.y + 12.0f});
-        ImGui::SetNextWindowBgAlpha(0.75f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0f, 8.0f});
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6.0f, 3.0f});
-        if (ImGui::Begin("##status", nullptr, flags))
-        {
-            for (const auto& line : lines)
-            {
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(theme::accent),
-                                   ICON_FA_CIRCLE_CHECK);
-                ImGui::SameLine();
-                ImGui::TextUnformatted(line.c_str());
-            }
-        }
-        ImGui::End();
-        ImGui::PopStyleVar(2);
-    }
-
-    void drawFpsOverlay()
-    {
-        const std::string text = std::format("{:.0f} FPS", ImGui::GetIO().Framerate);
-        const ImGuiViewport* viewport = ImGui::GetMainViewport();
-        const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-        const ImVec2 pos{viewport->WorkPos.x + viewport->WorkSize.x - size.x - 16.0f,
-                         viewport->WorkPos.y + 10.0f};
-        ImDrawList* drawList = ImGui::GetForegroundDrawList();
-        drawList->AddRectFilled(pos - ImVec2(8.0f, 4.0f),
-                                pos + size + ImVec2(8.0f, 4.0f),
-                                theme::withAlpha(theme::windowBg, 0.75f),
-                                6.0f);
-        drawList->AddText(pos, theme::text, text.c_str());
     }
 
 } // namespace core::ui::menu

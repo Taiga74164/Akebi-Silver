@@ -77,7 +77,7 @@
 | --- | --- |
 | **Game Speed** | Change the game speed. The adjustment pauses in combat by default. |
 | **Instant Inspect** | Complete inspections as soon as they begin. |
-| **Auto Puzzle** | Show safe combinations, align lockpicks and guide Wallborne Maze balls. Enter codes and turn locks manually. |
+| **Auto Puzzle** | Show safe combinations, align lockpicks and guide Wallborne Maze balls. Adjust **Safe code size** from 20 to 64 px (default 36 px). Enter codes and turn locks manually. |
 | **Auto Skip Dialogue** | Advance dialogue at a configurable interval and stop at choices. |
 | **Auto Skip Story** | Skip a story segment and confirm its summary. |
 | **Fast Cinematics** | Jump to the end of videos and speed up scripted scenes. |
@@ -87,7 +87,9 @@
 
 ### ESP
 
-**Overlay markers** can show names, distances, lines and boxes. Set a maximum distance, hide opened or collected items, and choose a color for each category.
+**Overlay markers** can show names, distances, lines and boxes. Adjust label size (12–32 px), add a dark label background, and set line and box thickness independently (1–6 px). The sample marker previews changes as you make them.
+
+Set a maximum distance, hide opened or collected items, and choose a color for each category.
 
 - **World filters** cover chests and safes, crates and packages, materials, food and gifts, collectibles and lore, drops, puzzles, waypoints, NPCs and other interactables.
 - **Monster filters** separate overworld and battle enemies. Show all tiers, elites and bosses, or bosses only.
@@ -104,8 +106,9 @@ ESP filters change what you see. Auto Loot has its own pickup filters.
 
 ### Settings
 
-- **General** controls the menu shortcut, game input while the menu is open, notifications and the console.
-- **Overlay** toggles the active feature list and FPS counter.
+- **General** controls the menu shortcut, game input and the console. Lock the menu's position and size or choose **Reset menu window** to center it at the default size.
+- **Overlay** controls the active feature list, FPS counter and notifications. Adjust text size and screen margins, then preview a notification to check its size and duration.
+- **Edit layout** lets you drag all three panels, including previews of hidden panels. Choose **Save & lock** to save the layout to your profile, or press **Esc** to cancel. Positions adapt to resolution changes. **Reset positions** restores the default corners.
 - **Profiles** lets you switch configurations, save a copy or reload changes from disk.
 
 ## Profiles and files

@@ -25,6 +25,7 @@ namespace cheat::features
         core::HotkeyField m_tryKey{configPath("try_key"), {}, [this] { request(); }};
         std::shared_ptr<esp::NameLoader> m_names = esp::NameLoader::shared();
         core::Field<bool> m_safes{configPath("safes"), true};
+        core::Field<int> m_safeTextSize{configPath("safe_text_size"), 36};
         core::Field<bool> m_locks{configPath("locks"), true};
         core::Field<bool> m_mazes{configPath("mazes"), true};
         std::atomic<int> m_code{-1};

@@ -3,6 +3,7 @@
 #include "cheat/features/visual/esp.h"
 
 #include "cheat/features/register.h"
+#include "core/ui/theme.h"
 
 #include <imgui_internal.h>
 
@@ -24,7 +25,42 @@ namespace cheat::features
         constexpr int stateChangesToLog = 16;
         constexpr std::int64_t eliteTier = 2;
         constexpr std::int64_t bossTier = 3;
-        constexpr ImU32 colorShadow = IM_COL32(0, 0, 0, 200);
+        float stroke(float value)
+        {
+            return std::isfinite(value) ? std::clamp(value, 1.0f, 6.0f) : 1.0f;
+        }
+
+        ImU32 shadow(ImU32 color)
+        {
+            return core::ui::theme::withAlpha(color & IM_COL32_A_MASK, 0.8f);
+        }
+
+        void markerBox(ImDrawList& draw, ImRect box, ImU32 color, float width)
+        {
+            draw.AddRect(box.Min, box.Max, shadow(color), 0.0f, width + 2.0f);
+            draw.AddRect(box.Min, box.Max, color, 0.0f, width);
+        }
+
+        void markerLabel(ImDrawList& draw, ImVec2 top, const char* text, ImU32 color,
+                         bool background)
+        {
+            const ImVec2 size = ImGui::CalcTextSize(text);
+            const ImVec2 pos{std::round(top.x - size.x * 0.5f), std::round(top.y - size.y - 7.0f)};
+            const ImU32 shade = shadow(color);
+            if (background)
+            {
+                const ImVec2 pad{5.0f, 2.0f};
+                draw.AddRectFilled(pos - pad, pos + size + pad, shade, 4.0f);
+            }
+            else
+            {
+                draw.AddText(pos + ImVec2(-1, 0), shade, text);
+                draw.AddText(pos + ImVec2(1, 0), shade, text);
+                draw.AddText(pos + ImVec2(0, -1), shade, text);
+                draw.AddText(pos + ImVec2(0, 1), shade, text);
+            }
+            draw.AddText(pos, color, text);
+        }
 
         // Overworld monsters are UObjects without bounds; roughly a standing humanoid.
         const SDK::FVector defaultBoxExtent{40.0, 40.0, 90.0};
@@ -189,8 +225,52 @@ namespace cheat::features
             core::ui::sliderFloat("Max distance", m_maxDistance, 10.0f, 1000.0f, "%.0f m");
             core::ui::toggle("Names", m_showNames);
             core::ui::toggle("Distance", m_showDistance);
+            const bool labels = m_showNames || m_showDistance;
+            if (labels)
+            {
+                core::ui::sliderInt("Label size", m_textSize, 12, 32, "%d px");
+                core::ui::toggle("Label background", m_labelBackground);
+            }
             core::ui::toggle("Lines", m_lines);
+            if (m_lines)
+                core::ui::sliderFloat("Line thickness", m_lineWidth, 1.0f, 6.0f, "%.1f px");
             core::ui::toggle("Boxes", m_boxes);
+            if (m_boxes) core::ui::sliderFloat("Box thickness", m_boxWidth, 1.0f, 6.0f, "%.1f px");
+
+            const float fontSize = static_cast<float>(std::clamp(m_textSize.get(), 12, 32));
+            const ImVec2 start = ImGui::GetCursorScreenPos();
+            const ImVec2 size{ImGui::GetContentRegionAvail().x, 64.0f + (labels ? fontSize : 0.0f)};
+            ImGui::Dummy(size);
+            if (ImGui::IsItemVisible())
+            {
+                auto& list = *ImGui::GetWindowDrawList();
+                list.AddRectFilled(start, start + size, core::ui::theme::frameBg, 7);
+                const ImVec2 bottom = start + ImVec2(size.x * 0.5f, size.y - 16);
+                const ImVec2 top = bottom - ImVec2(0, 26);
+                const ImU32 color = m_categories[1].color.get();
+                if (m_lines)
+                    list.AddLine(
+                        start + ImVec2(14, size.y - 10), bottom, color, stroke(m_lineWidth));
+                if (m_boxes)
+                    markerBox(list,
+                              {top - ImVec2(18, 0), bottom + ImVec2(18, 0)},
+                              color,
+                              stroke(m_boxWidth));
+                else
+                    list.AddCircleFilled(bottom, 3, color);
+                if (labels)
+                {
+                    const char* example =
+                        m_showNames ? (m_showDistance ? "Crate [12m]" : "Crate") : "[12m]";
+                    ImGui::PushFont(nullptr, fontSize);
+                    markerLabel(list,
+                                m_boxes ? top : bottom - ImVec2(0, 12),
+                                example,
+                                color,
+                                m_labelBackground);
+                    ImGui::PopFont();
+                }
+            }
 
             ImGui::SeparatorText("Monsters");
             core::ui::toggle("Overworld monsters", m_overworldMonsters);
@@ -235,6 +315,17 @@ namespace cheat::features
                 lineOrigin = *player;
         }
 
+        const float lineWidth = stroke(m_lineWidth);
+        const float boxWidth = stroke(m_boxWidth);
+        const bool background = m_labelBackground;
+        const float fontSize = static_cast<float>(std::clamp(m_textSize.get(), 12, 32));
+        struct Label
+        {
+            const Mark* mark;
+            ImVec2 top;
+        };
+        std::array<Label, maxMarks> labels;
+        std::size_t count = 0;
         for (const Mark& mark : frame->marks)
         {
             const std::optional<ImVec2> point =
@@ -250,28 +341,25 @@ namespace cheat::features
                     : std::nullopt;
             if (box)
             {
-                draw->AddRect(box->Min - ImVec2(1.0f, 1.0f),
-                              box->Max + ImVec2(1.0f, 1.0f),
-                              colorShadow,
-                              0.0f,
-                              0,
-                              3.0f);
-                draw->AddRect(box->Min, box->Max, mark.color);
-                top = {box->GetCenter().x, box->Min.y};
+                markerBox(*draw, *box, mark.color, boxWidth);
+                top = {box->GetCenter().x, box->Min.y - boxWidth * 0.5f};
                 bottom = {box->GetCenter().x, box->Max.y};
             }
             else
             {
                 draw->AddCircleFilled(*point, 3.0f, mark.color);
             }
-            if (frame->lines) draw->AddLine(lineOrigin, bottom, mark.color);
-
-            if (mark.text.empty()) continue;
-            const ImVec2 size = ImGui::CalcTextSize(mark.text.c_str());
-            const ImVec2 text{top.x - size.x * 0.5f, top.y - size.y - 4.0f};
-            draw->AddText({text.x + 1.0f, text.y + 1.0f}, colorShadow, mark.text.c_str());
-            draw->AddText(text, mark.color, mark.text.c_str());
+            if (frame->lines) draw->AddLine(lineOrigin, bottom, mark.color, lineWidth);
+            if (!mark.text.empty() && count < labels.size()) labels[count++] = {&mark, top};
         }
+        // Paint nearby labels last so other markers' lines cannot cross their text.
+        ImGui::PushFont(nullptr, fontSize);
+        while (count)
+        {
+            const auto& [mark, top] = labels[--count];
+            markerLabel(*draw, top, mark->text.c_str(), mark->color, background);
+        }
+        ImGui::PopFont();
     }
 
     void Esp::onTick(float deltaSeconds)

@@ -11,6 +11,7 @@
 #include "core/settings.h"
 #include "core/ui/menu.h"
 #include "core/ui/notify.h"
+#include "core/ui/overlay.h"
 
 #include <thread>
 
@@ -30,10 +31,8 @@ namespace core
             {
                 if (feature->isEnabled()) feature->drawOverlay();
             }
-            if (settings::showStatusOverlay()) ui::menu::drawStatusOverlay();
-            if (settings::showFpsOverlay()) ui::menu::drawFpsOverlay();
             ui::menu::draw();
-            if (settings::showNotifications()) ui::notify::draw();
+            ui::overlay::draw();
 
             config::tick();
             // One tick per rendered frame, run by the game thread's message pump.

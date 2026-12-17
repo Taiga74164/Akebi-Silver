@@ -4,6 +4,7 @@
 
 #include "cheat/features/register.h"
 #include "core/ui/notify.h"
+#include "core/ui/overlay.h"
 
 #include <fonts/IconsFontAwesome6.h>
 
@@ -26,6 +27,7 @@ namespace cheat::features
     {
         core::ui::sliderFloat("Range", m_radius, 1.0f, 20.0f, "%.0f m");
         core::ui::toggle("Show safe combination", m_safes);
+        if (m_safes) core::ui::sliderInt("Safe code size", m_safeTextSize, 20, 64, "%d px");
         core::ui::toggle("Align lockpick", m_locks);
         core::ui::toggle("Solve Wallborne Maze", m_mazes);
         if (core::ui::actionButton(ICON_FA_PUZZLE_PIECE "  Try nearest puzzle", m_tryKey))
@@ -37,13 +39,8 @@ namespace cheat::features
         const int code = m_code.load();
         if (code < 0) return;
         const std::string text = std::format("Safe   {:04}", code);
-        const auto size = ImGui::CalcTextSize(text.c_str());
-        const float x = (ImGui::GetIO().DisplaySize.x - size.x) * 0.5f;
-        const float y = ImGui::GetIO().DisplaySize.y * 0.18f;
-        auto* draw = ImGui::GetForegroundDrawList();
-        draw->AddRectFilled(
-            {x - 12, y - 6}, {x + size.x + 12, y + size.y + 6}, IM_COL32(16, 19, 24, 230), 6);
-        draw->AddText({x, y}, IM_COL32_WHITE, text.c_str());
+        core::ui::overlay::banner(
+            text.c_str(), 0.18f, static_cast<float>(std::clamp(m_safeTextSize.get(), 20, 64)));
     }
 
     void AutoPuzzle::request()

@@ -129,6 +129,10 @@ namespace cheat::features
         core::Field<bool> m_showDistance{configPath("show_distance"), true};
         core::Field<bool> m_lines{configPath("lines"), false};
         core::Field<bool> m_boxes{configPath("boxes"), false};
+        core::Field<int> m_textSize{configPath("text_size"), 16};
+        core::Field<float> m_lineWidth{configPath("line_thickness"), 1.0f};
+        core::Field<float> m_boxWidth{configPath("box_thickness"), 1.0f};
+        core::Field<bool> m_labelBackground{configPath("label_background"), false};
         core::Field<float> m_maxDistance{configPath("max_distance"), 150.0f};
 
         ImGuiTextFilter m_filter;

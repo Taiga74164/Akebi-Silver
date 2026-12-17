@@ -1,6 +1,12 @@
 #pragma once
 
 #include <string>
+#include <imgui.h>
+
+namespace core::ui::overlay
+{
+    struct Layout;
+}
 
 namespace core::ui::notify
 {
@@ -16,6 +22,6 @@ namespace core::ui::notify
     // Thread-safe.
     void push(Type type, std::string text);
 
-    void draw();
+    ImVec2 draw(overlay::Layout& layout, ImVec2 available);
 
 } // namespace core::ui::notify
