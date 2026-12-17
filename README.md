@@ -67,9 +67,10 @@
 | **Battle Actions** | Kill or stun nearby enemies once. |
 | **No Skill Cooldown** | Refill skill charges and energy during combat. Ultimates have their own toggle under **Player**. |
 | **Damage Multiplier** | Scale the party's attack. |
+| **Auto Parry** | Block when an enemy's parry cue appears and hold the block until the hit or its projectile arrives. Works while the menu is open or the window is unfocused. Attacks without a cue aren't parried. |
 | **Always Crit** | Make party hits critical. |
 | **Kill Aura** | Repeat the selected kill or stun action within a radius. |
-| **Enemy Vacuum** | Gather nearby enemies in front of the player. Bosses are optional. |
+| **Enemy Vacuum** | Gather nearby battle enemies in front of you. Bosses are optional. |
 | **Dumb Enemies** | Disable group AI in battles started after enabling the feature. |
 
 ### World
@@ -82,7 +83,7 @@
 | **Auto Skip Dialogue** | Advance dialogue at a configurable interval and stop at choices. |
 | **Auto Skip Story** | Skip a story segment and confirm its summary. |
 | **Fast Cinematics** | Jump to the end of videos and speed up scripted scenes. |
-| **Loot Range** | Set the pickup radius to 3?100 metres for recognized loot. |
+| **Loot Range** | Set the pickup radius to 3–100 metres for recognized loot. |
 | **Auto Loot** | Collect visible pickups on foot. Choose food and drinks, crates, chests, or materials and drops. |
 | **Time of Day** | Set the time and weather outside scripted scenes. |
 

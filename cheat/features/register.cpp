@@ -3,6 +3,7 @@
 #include "cheat/features/register.h"
 
 #include "cheat/features/combat/always_crit.h"
+#include "cheat/features/combat/auto_parry.h"
 #include "cheat/features/combat/battle_actions.h"
 #include "cheat/features/combat/damage_multiplier.h"
 #include "cheat/features/combat/dumb_enemies.h"
@@ -69,6 +70,7 @@ namespace cheat
         add<features::BattleActions>();
         add<features::NoSkillCooldown>();
         add<features::DamageMultiplier>();
+        add<features::AutoParry>();
         add<features::AlwaysCrit>();
         add<features::KillAura>();
         add<features::EnemyVacuum>();
