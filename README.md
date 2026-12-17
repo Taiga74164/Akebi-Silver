@@ -57,6 +57,7 @@
 | **Teleport** | Save, rename and revisit locations on the current map, or enter coordinates. |
 | **Teleport Route** | Visit saved stops in order. Set a wait time, loop the route or step through it manually. Combat pauses the route. |
 | **Marker Teleport** | Jump to a tracked quest or choose a visible marker on the current map. |
+| **Waypoint Teleport** | Visit the nearest loaded fast travel point or choose one from the distance list. Activate it manually when you arrive. |
 | **Loot Teleport** | Visit the nearest unvisited spot in a chosen category. Use **Undo last teleport** to return or **Forget visited** to reset the list. |
 
 ### Combat

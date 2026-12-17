@@ -16,6 +16,7 @@
 #include "cheat/features/movement/player_speed.h"
 #include "cheat/features/movement/teleport.h"
 #include "cheat/features/movement/teleport_route.h"
+#include "cheat/features/movement/waypoint_teleport.h"
 #include "cheat/features/player/god_mode.h"
 #include "cheat/features/player/infinite_reactor_energy.h"
 #include "cheat/features/player/infinite_stamina.h"
@@ -61,6 +62,7 @@ namespace cheat
         features::Teleport& teleport = add<features::Teleport>();
         add<features::TeleportRoute>(teleport);
         add<features::MarkerTeleport>(teleport);
+        add<features::WaypointTeleport>(teleport);
         add<features::LootTeleport>(teleport);
 
         addSection({.id = sections::combat, .name = "Combat", .icon = ICON_FA_HAND_FIST});
