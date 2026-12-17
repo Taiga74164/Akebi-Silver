@@ -37,5 +37,6 @@ msbuild .\akebi-silver.sln /m /p:Configuration=Release /p:Platform=x64
 ## Git
 
 - Merges to `main` publish a Release build of the DLL. Open a pull request, and the `Build` workflow must pass.
+- Use Conventional Commit messages: `type(scope): summary`, with the scope optional. Types: `feat`, `fix`, `refactor`, `perf`, `docs`, `build`, `ci`, `chore`. Example: `feat(gui): add hotkey clear`. Pull request titles follow the same format.
 - Do not commit build artifacts, logs, or user-specific configuration.
 - Do not include AI attribution in commits or pull requests.
