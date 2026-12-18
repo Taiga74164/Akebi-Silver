@@ -3,7 +3,7 @@
 namespace cheat::features
 {
 
-    // One-shot debug actions on the monsters the battle system has cached.
+    // One-shot debug actions on the cached battle monsters and the team.
     class BattleActions final : public core::Feature
     {
         public:
@@ -14,9 +14,11 @@ namespace cheat::features
         private:
         static void killAll();
         static void stunAll();
+        static void addRevive();
 
         core::HotkeyField m_killKey{configPath("kill_key"), {}, &BattleActions::killAll};
         core::HotkeyField m_stunKey{configPath("stun_key"), {}, &BattleActions::stunAll};
+        core::HotkeyField m_reviveKey{configPath("revive_key"), {}, &BattleActions::addRevive};
     };
 
 } // namespace cheat::features

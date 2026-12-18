@@ -31,6 +31,8 @@ namespace cheat::features
                 });
         }
 
+        constexpr std::int32_t reviveHealthPercent = 100;
+
     } // namespace
 
     BattleActions::BattleActions()
@@ -38,7 +40,8 @@ namespace cheat::features
               .id = "battle_actions",
               .name = "Battle Actions",
               .section = sections::combat,
-              .description = "Kill or stun nearby enemies once. The server may reject kills.",
+              .description = "Kill or stun nearby enemies once, or add a team revive. The server "
+                             "may reject kills.",
               .toggleable = false,
           })
     {
@@ -48,6 +51,8 @@ namespace cheat::features
     {
         if (core::ui::actionButton(ICON_FA_SKULL "  Kill all monsters", m_killKey)) killAll();
         if (core::ui::actionButton(ICON_FA_BOLT "  Stun all monsters", m_stunKey)) stunAll();
+        if (core::ui::actionButton(ICON_FA_HEART_PULSE "  Add team revive", m_reviveKey))
+            addRevive();
     }
 
     void BattleActions::killAll()
@@ -60,6 +65,13 @@ namespace cheat::features
     {
         runOn<SDK::USPMonsterManageSystem>("Stun all monsters",
                                            [](auto& system) { system.K2_Debug_StunToLimit(); });
+    }
+
+    void BattleActions::addRevive()
+    {
+        runOn<SDK::USPTeamResourcesManager>(
+            "Add team revive",
+            [](auto& system) { system.AddRebirthTeamParam(1, reviveHealthPercent); });
     }
 
 } // namespace cheat::features

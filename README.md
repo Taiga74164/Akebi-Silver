@@ -64,7 +64,7 @@
 
 | Feature | What it does |
 | --- | --- |
-| **Battle Actions** | Kill or stun nearby enemies once. |
+| **Battle Actions** | Kill or stun nearby enemies once, or add a team revive. |
 | **No Skill Cooldown** | Refill skill charges and energy during combat. Ultimates have their own toggle under **Player**. |
 | **Damage Multiplier** | Scale the party's attack. |
 | **Auto Parry** | Block when an enemy's parry cue appears and hold the block until the hit or its projectile arrives. Works while the menu is open or the window is unfocused. Attacks without a cue aren't parried. |
