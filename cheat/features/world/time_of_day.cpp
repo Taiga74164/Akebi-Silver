@@ -11,8 +11,10 @@ namespace cheat::features
     namespace
     {
 
-        // ESkyTimePeriod; that the system's period uses the same numbers is assumed.
-        constexpr std::array periods{"Dawn", "Noon", "Dusk", "Evening glow", "Night", "Midnight"};
+        // The system's period is a P_GameTimeTable row ID, starting at Morning (1), and not
+        // ESkyTimePeriod.
+        constexpr std::array periods{"Morning", "Noon", "Dusk", "Night", "Late night"};
+        constexpr int firstPeriod = 1;
         // ESPTODWeatherType starting at Sunny (1).
         constexpr std::array weathers{"Sunny", "Rainy", "After rain", "Foggy"};
         constexpr int firstWeather = 1;
@@ -47,7 +49,8 @@ namespace cheat::features
 
         const Setting current{system->GetCurrentTimePeriod(),
                               static_cast<int>(system->GetCurrentWeather())};
-        const Setting wanted{m_period, m_weather + firstWeather};
+        const int period = std::clamp(m_period.get(), 0, static_cast<int>(periods.size()) - 1);
+        const Setting wanted{period + firstPeriod, m_weather + firstWeather};
         if (current == wanted) return;
         if (!m_original) m_original = current;
 
