@@ -106,6 +106,7 @@ ESP filters change what you see. Auto Loot has its own toggles for the same loot
 | --- | --- |
 | **Custom UID Text** | Replace the UID label on the HUD. Clear the text to restore it. |
 | **Camera FOV** | Offset the camera's field of view in degrees. |
+| **Free Camera** | Detach the camera and fly it with the mouse and WASD. Space rises, Ctrl descends, Shift boosts. The game gets no input while it is on. |
 | **FPS Unlock** | Set the frame rate cap, or remove it. V-Sync still limits the rate. |
 | **Hide Damage Numbers** | Hide floating damage and healing values. |
 

@@ -27,6 +27,10 @@ namespace core::input
         UINT g_taskMessage = 0;
         std::array<std::atomic<bool>, 256> g_keysDown{};
         std::atomic<void (*)()> g_windowTask{nullptr};
+        std::atomic<bool> g_capture{false};
+        // Window thread. False until the cursor has been centered once, so the first delta is
+        // not the distance from wherever the cursor was.
+        bool g_cursorCentered = false;
 
         decltype(&ClipCursor) g_clipCursor = nullptr;
         decltype(&SetCursorPos) g_setCursorPos = nullptr;
@@ -58,7 +62,7 @@ namespace core::input
 
         bool blocking()
         {
-            return ui::menu::isOpen() && g_shouldBlock && g_shouldBlock();
+            return g_capture || (ui::menu::isOpen() && g_shouldBlock && g_shouldBlock());
         }
 
         int keyFromMessage(UINT msg, WPARAM wParam, LPARAM lParam)
@@ -218,6 +222,7 @@ namespace core::input
                 if (g_restore) g_restore->position = POINT{x, y};
                 return TRUE;
             }
+            if (g_capture) return TRUE;
             return g_setCursorPos(x, y);
         }
 
@@ -293,6 +298,28 @@ namespace core::input
     bool isKeyDown(int vk)
     {
         return vk >= 0 && static_cast<std::size_t>(vk) < g_keysDown.size() && g_keysDown[vk];
+    }
+
+    void captureInput(bool capture)
+    {
+        g_capture = capture;
+        if (!capture) g_cursorCentered = false;
+    }
+
+    POINT takeMouseDelta()
+    {
+        const auto bounds = foregroundClient();
+        POINT cursor{};
+        if (!g_capture || !g_setCursorPos || !bounds || ui::menu::isOpen() ||
+            !GetCursorPos(&cursor))
+        {
+            g_cursorCentered = false;
+            return {};
+        }
+        const POINT center{(bounds->left + bounds->right) / 2, (bounds->top + bounds->bottom) / 2};
+        g_setCursorPos(center.x, center.y);
+        if (!std::exchange(g_cursorCentered, true)) return {};
+        return {cursor.x - center.x, cursor.y - center.y};
     }
 
     void drainInputMessages()
