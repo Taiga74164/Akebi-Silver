@@ -88,8 +88,8 @@ namespace cheat
         add<features::AutoSkipDialogue>();
         add<features::AutoSkipCutscene>();
         add<features::Cinematics>();
-        auto& lootRange = add<features::LootRange>();
-        add<features::AutoLoot>(lootRange);
+        add<features::LootRange>();
+        add<features::AutoLoot>();
         add<features::TimeOfDay>();
 
         addSection({.id = sections::esp, .name = "ESP", .icon = ICON_FA_CROSSHAIRS});

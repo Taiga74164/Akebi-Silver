@@ -1,42 +1,63 @@
 #pragma once
 
+#include "cheat/features/lua_state.h"
 #include "cheat/features/visual/esp_names.h"
+
 #include <cppsdk/SDK/UMG_BigWorld_InteractingObject_MultiList_classes.hpp>
-#include <cppsdk/SDK/UMG_Common_InteractingObject_classes.hpp>
+
+#include <chrono>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace cheat::features
 {
-    class LootRange;
+
+    // Presses the interaction prompt of nearby loot. Each prompt row is tied to its object through
+    // the Lua system that fills the list, so the prompt's text is never compared.
     class AutoLoot final : public core::Feature
     {
         public:
-        explicit AutoLoot(LootRange& range);
+        AutoLoot();
+
         void drawMenu() override;
-        void onTick(float) override;
+        void onTick(float deltaSeconds) override;
         void onDisable() override;
 
         private:
         using Clock = std::chrono::steady_clock;
         using List = SDK::UUMG_BigWorld_InteractingObject_MultiList_C;
-        struct Click
+
+        struct Press
         {
-            sdk::WeakObject<SDK::AInteractingActor> actor;
-            sdk::WeakObject<SDK::UUMG_Common_InteractingObject_C> row;
-            std::string text;
+            std::int32_t instance = 0;
+            Clock::time_point retryAt;
         };
-        LootRange& m_range;
-        core::Field<bool> m_crates{configPath("crates"), true};
-        core::Field<bool> m_pickups{configPath("pickups"), true};
-        core::Field<bool> m_resources{configPath("resources"), false};
+
+        bool wants(esp::ObjectCategory category) const;
+        std::uintptr_t promptSystem(Clock::time_point now);
+
         core::Field<bool> m_chests{configPath("chests"), false};
-        std::vector<Click> m_clicked;
+        core::Field<bool> m_crates{configPath("crates"), true};
+        core::Field<bool> m_food{configPath("pickups"), true};
+        core::Field<bool> m_materials{configPath("resources"), false};
+        core::Field<bool> m_collectibles{configPath("collectibles"), false};
+        core::Field<bool> m_drops{configPath("drops"), true};
+
         std::shared_ptr<esp::NameLoader> m_names = esp::NameLoader::shared();
+        std::shared_ptr<LuaState> m_lua = LuaState::shared();
+
+        // Game thread.
         std::vector<sdk::WeakObject<List>> m_lists;
-        Clock::time_point m_widgetScan{};
-        int m_promptLogs = 0;
-        int m_scanLogs = 0;
-        int m_logs = 0;
-        int m_gateLogs = 0;
+        Clock::time_point m_widgetScan;
+        const SDK::UWorld* m_world = nullptr;
+        std::uintptr_t m_promptSystem = 0;
+        Clock::time_point m_systemSearch;
+        // Unset while the list and the Lua rows agree.
+        std::optional<Clock::time_point> m_mismatchSince;
+        std::vector<Press> m_pressed;
+        Clock::time_point m_nextPress;
+        int m_systemLogs = 0;
     };
+
 } // namespace cheat::features

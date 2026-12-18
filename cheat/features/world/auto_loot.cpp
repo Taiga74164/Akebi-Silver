@@ -2,163 +2,187 @@
 
 #include "cheat/features/world/auto_loot.h"
 
+#include "cheat/features/lua_modules.h"
 #include "cheat/features/register.h"
 #include "cheat/features/umg.h"
-#include "cheat/features/world/loot_kind.h"
 #include "cheat/features/world/loot_range.h"
 #include "core/ui/menu.h"
-#include <limits>
+
+#include <cppsdk/SDK/UMG_Common_InteractingObject_classes.hpp>
 
 namespace cheat::features
 {
     namespace
     {
+
         using namespace std::chrono_literals;
-        using loot::Kind;
+        namespace lua = sdk::lua;
         using Row = SDK::UUMG_Common_InteractingObject_C;
 
-        struct Prompt
+        constexpr auto widgetScanInterval = 1500ms;
+        constexpr auto systemSearchInterval = 5s;
+        // The prompt list ignores presses for 0.3 s after one.
+        constexpr auto pressInterval = 350ms;
+        constexpr auto retryInterval = 1500ms;
+        constexpr auto mismatchTolerance = 1s;
+        constexpr int maxRows = 128;
+        // SMC_BW_InteractingObject.ShowState.OutStart: the row is leaving the list.
+        constexpr std::int64_t leavingState = 3;
+        constexpr int systemLogLimit = 8;
+
+        struct PromptRow
         {
-            sdk::WeakObject<SDK::UUniFallView> list;
-            int index;
-            sdk::WeakObject<Row> row;
-            std::string text;
+            std::int32_t instance = 0;
+            bool leaving = false;
         };
 
-        // Match an entire visible action, never a substring of an NPC name or dialogue.
-        std::string promptText(const SDK::USPRichTextBlock* block)
+        // s_BW_InteractingObject_UIActionSystem_K2.ShowDataList: the entry at Lua index i fills
+        // item i - 1 of the list widget. Empty when the indices are not a plain sequence.
+        std::vector<PromptRow> promptRows(std::uintptr_t system)
         {
-            if (!block || !block->IsVisible()) return {};
-            const auto value = umg::readText(block->Text);
-            if (!value) return {};
-            const int size = WideCharToMultiByte(CP_UTF8,
-                                                 WC_ERR_INVALID_CHARS,
-                                                 value->data(),
-                                                 static_cast<int>(value->size()),
-                                                 nullptr,
-                                                 0,
-                                                 nullptr,
-                                                 nullptr);
-            if (!size) return {};
-            std::string text(size, '\0');
-            WideCharToMultiByte(CP_UTF8,
-                                WC_ERR_INVALID_CHARS,
-                                value->data(),
-                                static_cast<int>(value->size()),
-                                text.data(),
-                                size,
-                                nullptr,
-                                nullptr);
-            // Rich text may wrap an item name in a styling tag.
-            std::string plain;
-            bool tag = false;
-            for (char c : text)
+            std::vector<lua::Entry> items =
+                lua::entries(lua_modules::tableField(system, "ShowDataList"));
+            std::erase_if(items,
+                          [](const lua::Entry& item)
+                          { return !item.key.integer() || item.value.tag != lua::Tag::table; });
+            std::ranges::sort(
+                items, {}, [](const lua::Entry& item) { return *item.key.integer(); });
+
+            std::vector<PromptRow> rows;
+            for (std::size_t i = 0; i < items.size(); ++i)
             {
-                if (c == '<')
-                    tag = true;
-                else if (c == '>')
-                    tag = false;
-                else if (!tag)
-                    plain.push_back(c);
+                if (*items[i].key.integer() != static_cast<std::int64_t>(i) + 1) return {};
+                const std::uintptr_t row = items[i].value.object();
+                const std::optional<std::int64_t> instance =
+                    lua::field(row, "InstanceID").integer();
+                const std::optional<std::int64_t> state = lua::field(row, "State").integer();
+                rows.push_back({
+                    .instance = static_cast<std::int32_t>(instance.value_or(0)),
+                    .leaving = !instance || !state || *state >= leavingState ||
+                               lua::field(row, "NeedRemove").tag == lua::Tag::boolTrue,
+                });
             }
-            const auto first = plain.find_first_not_of(" \t\r\n");
-            if (tag || first == std::string::npos) return {};
-            return plain.substr(first, plain.find_last_not_of(" \t\r\n") - first + 1);
+            return rows;
         }
 
-        // Read the currently displayed index, not a pooled widget left over from
-        // another prompt. The same index and widget must still agree before dispatch.
+        // The widget shown at an index, never a pooled one left over from another prompt.
         Row* displayedRow(SDK::UUniFallView* list, int index)
         {
-            if (!list || list->IsRefreshPending() || index < 0 || index >= list->GetListItems() ||
-                !list->BP_IsItemVisible(index))
-                return nullptr;
+            if (!list->BP_IsItemVisible(index)) return nullptr;
             auto* entry = list->GetEntryWidgetFromItem(index);
             if (!entry || !entry->Class || entry->Class->Name != Row::StaticName()) return nullptr;
             auto* row = static_cast<Row*>(entry);
             auto* button = row->Button_Item;
             if (!row->IsVisible() || !button || !button->bEnableInteraction ||
-                !button->GetIsEnabled() || !umg::visibleRoot(button))
+                !button->GetIsEnabled() || !umg::visibleRoot(button) ||
+                button->OnClicked.InvocationList.Num() == 0)
                 return nullptr;
             return row;
         }
 
-        std::string rowText(Row* row)
+        const SDK::FInterActingObjectInfo* objectOf(const SDK::UInteractingObjectManager& objects,
+                                                    std::int32_t instance)
         {
-            auto text = promptText(row->TextBlock_Action);
-            // Some rows split the pickup verb and item name between two text blocks.
-            // Never substitute a secondary label for a non-loot action such as Talk.
-            if (!text.empty() && text != "Collect" && text != "Pick up" && text != "Pick Up" &&
-                text != "Gather")
-                return text;
-            auto name = promptText(row->Txt_scroll);
-            if (name.empty()) name = promptText(row->SPRichTextBlock_114);
-            return name.empty() ? text : name;
+            for (const auto& entry : objects.InteractingObjectInfoMap)
+            {
+                if (entry.Value().InteractingObjectInstanceID == instance) return &entry.Value();
+            }
+            return nullptr;
         }
 
-        bool matchesPrompt(std::string_view text, Kind kind, const esp::ObjectClass& object,
-                           const esp::CollectionLabel* item)
-        {
-            if (kind == Kind::none || object.isLore || text.empty()) return false;
-            if (kind == Kind::chest && text == "Open Chest") return true;
-            if (text == "Rummage" || text == "Open Crate") return kind == Kind::crate;
-            // A generic action by itself cannot identify which object it belongs to.
-            if (text == "Talk" || text == "Read" || text == "View" || text == "Open" ||
-                text == "Interact" || text == "Collect" || text == "Pick up" || text == "Pick Up" ||
-                text == "Gather")
-                return false;
-            return text == object.name || (item && (text == item->name || text == item->label));
-        }
     } // namespace
 
-    AutoLoot::AutoLoot(LootRange& range)
+    AutoLoot::AutoLoot()
         : Feature({
               .id = "auto_loot",
               .name = "Auto Loot",
               .section = sections::world,
-              .description = "Collects visible loot on foot. Rummage is for crates only.",
+              .description = "Takes nearby loot on foot. The categories match the overlay markers.",
           })
-        , m_range(range)
     {
     }
 
     void AutoLoot::drawMenu()
     {
-        core::ui::toggle("Food and drinks", m_pickups);
-        core::ui::toggle("Crates", m_crates);
-        core::ui::toggle("Auto Chest", m_chests);
-        ImGui::SetItemTooltip("Chests only. Safes and postboxes stay manual.");
-        core::ui::toggle("Materials and drops", m_resources);
-        ImGui::SetItemTooltip("Known gathering items, flowers and loot drops.");
+        core::ui::toggle("Chests", m_chests);
+        ImGui::SetItemTooltip("Safes and postboxes stay manual.");
+        core::ui::toggle("Crates and packages", m_crates);
+        core::ui::toggle("Food and gifts", m_food);
+        core::ui::toggle("Materials", m_materials);
+        core::ui::toggle("Collectibles", m_collectibles);
+        ImGui::SetItemTooltip("Records, paintings and the like. Books and letters stay manual.");
+        core::ui::toggle("Loot drops", m_drops);
+    }
+
+    bool AutoLoot::wants(esp::ObjectCategory category) const
+    {
+        switch (category)
+        {
+        case esp::ObjectCategory::chest:
+            return m_chests;
+        case esp::ObjectCategory::crate:
+            return m_crates;
+        case esp::ObjectCategory::food:
+            return m_food;
+        case esp::ObjectCategory::material:
+            return m_materials;
+        case esp::ObjectCategory::collectible:
+            return m_collectibles;
+        case esp::ObjectCategory::drop:
+            return m_drops;
+        default:
+            return false;
+        }
+    }
+
+    // The system is found again after a world change and whenever its rows stop matching the list.
+    std::uintptr_t AutoLoot::promptSystem(Clock::time_point now)
+    {
+        if (const SDK::UWorld* world = sdk::getWorld(); world != m_world)
+        {
+            m_world = world;
+            m_promptSystem = 0;
+        }
+        if (m_promptSystem && lua_modules::tableField(m_promptSystem, "ShowDataList"))
+            return m_promptSystem;
+        m_promptSystem = 0;
+        if (now < m_systemSearch) return 0;
+        m_systemSearch = now + systemSearchInterval;
+
+        m_lua->request();
+        if (m_lua->status() != LuaState::Status::found) return 0;
+        constexpr std::string_view subModule = "InteractingObjectSubModule";
+        const std::uintptr_t system =
+            lua_modules::follow(lua_modules::findSubModules(m_lua->get(), subModule),
+                                {subModule, "SubSystems", "UIActionSystem"});
+        if (system && lua_modules::tableField(system, "ShowDataList")) m_promptSystem = system;
+        if (m_systemLogs++ < systemLogLimit)
+        {
+            if (m_promptSystem)
+                LOG_INFO("Auto Loot: Lua prompt system at {:#x}", m_promptSystem);
+            else
+                LOG_WARNING("Auto Loot: Lua prompt system not found (system table {:#x})", system);
+        }
+        return m_promptSystem;
     }
 
     void AutoLoot::onTick(float)
     {
-        // A crate prompt may only last a few frames. Sample it on every game tick.
         m_names->update();
         if (core::ui::menu::isOpen() || (GetAsyncKeyState('F') & 0x8000)) return;
         auto* roles = sdk::getSystem<SDK::USPRoleManagerSystem>();
-        auto* player = roles ? roles->Ca_GetCurrentCharacter() : nullptr;
-        auto* objects = sdk::getSystem<SDK::UInteractingObjectManager>();
-        if (!player || !objects || roles->IsInFight() || roles->Vr_IsRidingState()) return;
+        const auto* objects = sdk::getSystem<SDK::UInteractingObjectManager>();
+        if (!roles || !roles->Ca_GetCurrentCharacter() || !objects || roles->IsInFight() ||
+            roles->Vr_IsRidingState())
+            return;
         auto* filter = sdk::getSystem<SDK::UInputHubMessageFilterSystem>();
         if (!filter || filter->IsAbsorbingState) return;
         const auto mode = filter->GetSPInputStateForPlayControl();
         if (mode != SDK::ESPInputStateForPlayControl::Normal &&
             mode != SDK::ESPInputStateForPlayControl::Normal_Alt)
-        {
-            if (m_gateLogs++ < 3)
-                LOG_INFO("Auto Loot: waiting for exploration, input state {}",
-                         static_cast<unsigned>(mode));
             return;
-        }
-        const auto origin = player->K2_GetActorLocation();
-        const auto names = m_names->names();
-        const bool pickups = m_pickups.get();
-        const bool chests = m_chests.get();
-        const bool crates = m_crates.get();
-        const bool resources = m_resources.get();
-        if (!pickups && !chests && !crates && !resources) return;
+        const std::shared_ptr<const esp::Names> names = m_names->names();
+        if (!names) return;
 
         // Only discovery walks all engine objects. Cached lists are read every tick.
         const auto now = Clock::now();
@@ -167,153 +191,103 @@ namespace cheat::features
              std::ranges::none_of(m_lists, [](const auto& panel) { return panel.get(); })))
         {
             m_lists = umg::findWidgets<List>();
-            m_widgetScan = now + 1500ms;
+            m_widgetScan = now + widgetScanInterval;
         }
-        std::vector<Prompt> prompts;
+        SDK::UUniFallView* list = nullptr;
+        int count = 0;
         for (const auto& weak : m_lists)
         {
             auto* panel = weak.get();
-            auto* list = panel ? panel->UniFallView_Interacting : nullptr;
-            if (!list || !panel->IsVisible() || !umg::visibleRoot(list) || list->IsRefreshPending())
+            auto* candidate = panel ? panel->UniFallView_Interacting : nullptr;
+            if (!candidate || !panel->IsVisible() || !umg::visibleRoot(candidate) ||
+                candidate->IsRefreshPending())
                 continue;
-            const int count = list->GetListItems();
-            if (count <= 0 || count > 128)
-            {
-                if (m_scanLogs < 6 && list->EntryWidgetPool.ActiveWidgets.Num() > 0)
-                {
-                    ++m_scanLogs;
-                    LOG_INFO("Auto Loot: skipped list with {} indexed entries, {} pooled",
-                             count,
-                             list->EntryWidgetPool.ActiveWidgets.Num());
-                }
-                continue;
-            }
-            const auto before = prompts.size();
-            int visible = 0;
-            for (int i = 0; i < count; ++i)
-            {
-                auto* row = displayedRow(list, i);
-                if (!row) continue;
-                ++visible;
-                auto text = rowText(row);
-                const int clicks = row->Button_Item->OnClicked.InvocationList.Num();
-                if (m_promptLogs < 12)
-                {
-                    ++m_promptLogs;
-                    LOG_INFO(
-                        "Auto Loot: row {} of {}, action '{}', clicks {}", i, count, text, clicks);
-                }
-                if (!text.empty() && clicks > 0) prompts.push_back({list, i, row, std::move(text)});
-            }
-            if (prompts.size() == before && m_scanLogs < 6)
-            {
-                ++m_scanLogs;
-                LOG_INFO("Auto Loot: {} indexed entries, {} pooled, {} visible enabled rows, no "
-                         "named click target",
-                         count,
-                         list->EntryWidgetPool.ActiveWidgets.Num(),
-                         visible);
-            }
+            const int items = candidate->GetListItems();
+            if (items <= 0 || items > maxRows) continue;
+            list = candidate;
+            count = items;
+            break;
         }
-        // Click a given button once per appearance. A new or returning prompt is
-        // eligible immediately, even on the frame following a different pickup.
-        std::erase_if(
-            m_clicked,
-            [&](const Click& click)
-            {
-                auto* actor = click.actor.get();
-                if (!actor || actor->bHidden || actor->bInDestroyState) return true;
-                if (actor->InteractingObjectCurrentStateIndex != 0)
-                {
-                    LOG_INFO("Auto Loot: instance {} changed from ready to state {}",
-                             actor->InteractingObjectInstanceID,
-                             actor->InteractingObjectCurrentStateIndex);
-                    return true;
-                }
-                return std::ranges::none_of(
-                    prompts,
-                    [&](const Prompt& prompt)
-                    { return click.row.get() == prompt.row.get() && click.text == prompt.text; });
-            });
-        std::erase_if(prompts,
-                      [&](const Prompt& prompt)
-                      {
-                          return std::ranges::any_of(
-                              m_clicked,
-                              [&](const Click& click)
-                              { return click.row.get() == prompt.row.get(); });
-                      });
-        if (prompts.empty()) return;
-
-        double best = std::numeric_limits<double>::infinity();
-        SDK::AInteractingActor* target = nullptr;
-        const Prompt* selected = nullptr;
-        for (const auto& entry : objects->InteractingObjectInfoMap)
+        if (!list)
         {
-            const auto& info = entry.Value();
-            auto* actor = info.InteractingObjectActor;
-            if (!LootRange::isCollectable(actor) || actor->bHidden || actor->bInDestroyState ||
-                info.InteractingObjectState == SDK::EInteractingObjectState::Closed ||
-                actor->InteractingObjectCurrentStateIndex != 0)
-                continue;
-            const auto location = actor->K2_GetActorLocation();
-            const double distance = (location - origin).Magnitude();
-            if (!(distance <= m_range.interactionDistance(actor)) || distance >= best) continue;
-
-            const auto className = actor->Class->GetName();
-            const auto kind = loot::classify(className);
-            const bool enabled =
-                (kind == Kind::chest && chests) || (kind == Kind::crate && crates) ||
-                (kind == Kind::food && pickups) || (kind == Kind::resource && resources);
-            if (!enabled) continue;
-            if (std::ranges::any_of(
-                    m_clicked, [actor](const Click& click) { return click.actor.get() == actor; }))
-                continue;
-
-            const auto object = esp::classifyObject(className);
-            const auto bound =
-                names ? names->bind(className, actor->InteractingObjectTypeID, location)
-                      : esp::Names::Bound{};
-            const auto* item =
-                bound.exact && bound.collection && bound.collection->actorClass == className
-                    ? bound.collection
-                    : nullptr;
-            for (const auto& prompt : prompts)
-            {
-                if (!matchesPrompt(prompt.text, kind, object, item)) continue;
-                selected = &prompt;
-                best = distance;
-                target = actor;
-                break;
-            }
-        }
-        if (!selected || !target) return;
-        auto* list = selected->list.get();
-        if (!list || !umg::visibleRoot(list)) return;
-        auto* row = displayedRow(list, selected->index);
-        if (!row || selected->row.get() != row || rowText(row) != selected->text ||
-            row->Button_Item->OnClicked.InvocationList.Num() == 0)
+            m_pressed.clear();
+            m_mismatchSince.reset();
             return;
+        }
 
-        const int id = target->InteractingObjectInstanceID;
-        m_clicked.push_back({target, row, selected->text});
-        const int handlers = umg::fire(row->Button_Item->OnClicked);
-        if (m_logs++ < 24)
-            LOG_INFO("Auto Loot: '{}' matched instance {} at {:.1f} m, {} click handlers",
-                     selected->text,
-                     id,
-                     best / 100.0,
-                     handlers);
+        const std::uintptr_t system = promptSystem(now);
+        if (!system) return;
+        const std::vector<PromptRow> rows = promptRows(system);
+        if (rows.size() != static_cast<std::size_t>(count))
+        {
+            // The two differ for a moment while a row animates in or out.
+            if (!m_mismatchSince) m_mismatchSince = now;
+            if (now - *m_mismatchSince < mismatchTolerance) return;
+            if (m_systemLogs++ < systemLogLimit)
+                LOG_WARNING("Auto Loot: the list shows {} rows and Lua lists {}; finding the "
+                            "prompt system again",
+                            count,
+                            rows.size());
+            m_promptSystem = 0;
+            m_mismatchSince.reset();
+            return;
+        }
+        m_mismatchSince.reset();
+        std::erase_if(m_pressed,
+                      [&](const Press& press)
+                      {
+                          return std::ranges::none_of(rows,
+                                                      [&](const PromptRow& row)
+                                                      { return row.instance == press.instance; });
+                      });
+        if (now < m_nextPress) return;
+
+        for (int i = 0; i < count; ++i)
+        {
+            const PromptRow& prompt = rows[static_cast<std::size_t>(i)];
+            if (prompt.leaving) continue;
+            const SDK::FInterActingObjectInfo* info = objectOf(*objects, prompt.instance);
+            SDK::AInteractingActor* actor = info ? info->InteractingObjectActor : nullptr;
+            if (!actor || !actor->Class || !LootRange::isCollectable(actor)) continue;
+
+            const std::string className = actor->Class->GetName();
+            const esp::Interactable target = esp::describe(esp::classifyObject(className),
+                                                           className,
+                                                           actor->InteractingObjectTypeID,
+                                                           actor->K2_GetActorLocation(),
+                                                           names.get());
+            if (!target.isLoot || !wants(target.category)) continue;
+            const bool taken = actor->bHidden || actor->bInDestroyState ||
+                               names->isCollected(*actor) ||
+                               info->InteractingObjectState == SDK::EInteractingObjectState::Closed;
+            if (taken) continue;
+
+            const auto pressed = std::ranges::find(m_pressed, prompt.instance, &Press::instance);
+            if (pressed != m_pressed.end() && now < pressed->retryAt) continue;
+            Row* row = displayedRow(list, i);
+            if (!row) continue;
+
+            if (pressed != m_pressed.end())
+                pressed->retryAt = now + retryInterval;
+            else
+                m_pressed.push_back({prompt.instance, now + retryInterval});
+            m_nextPress = now + pressInterval;
+            umg::fire(row->Button_Item->OnClicked);
+            return;
+        }
     }
 
     void AutoLoot::onDisable()
     {
         m_lists.clear();
-        m_scanLogs = 0;
         m_widgetScan = {};
-        m_promptLogs = 0;
-        m_clicked.clear();
-        m_logs = 0;
-        m_gateLogs = 0;
+        m_world = nullptr;
+        m_promptSystem = 0;
+        m_systemSearch = {};
+        m_mismatchSince.reset();
+        m_pressed.clear();
+        m_nextPress = {};
+        m_systemLogs = 0;
     }
+
 } // namespace cheat::features

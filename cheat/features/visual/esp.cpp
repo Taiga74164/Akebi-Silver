@@ -590,11 +590,12 @@ namespace cheat::features
     void Esp::labelInteractable(Entity& entity, const SDK::AInteractingActor& actor,
                                 const ClassInfo& type, const esp::Names& names)
     {
-        const esp::Names::Bound bound =
-            names.bind(type.name, actor.InteractingObjectTypeID, entity.location);
+        esp::Interactable described = esp::describe(
+            type.object, type.name, actor.InteractingObjectTypeID, entity.location, &names);
+        const esp::Names::Bound bound = described.bound;
         if (!bound.collection) return;
-        entity.category = bound.collection->category;
-        entity.label = bound.exact ? bound.collection->label : bound.collection->name;
+        entity.category = described.category;
+        entity.label = std::move(described.label);
 
         // Whether the state index holds C_CollectSystemConst state IDs is not confirmed in game;
         // the two logs below show it.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cheat/features/visual/esp_names.h"
+
 #include <unordered_map>
 
 namespace cheat::features
@@ -11,7 +13,6 @@ namespace cheat::features
         void drawMenu() override;
         void onTick(float) override;
         void onDisable() override;
-        float interactionDistance(SDK::AInteractingActor* actor) const;
         static bool isCollectable(SDK::AInteractingActor* actor);
 
         private:
@@ -21,6 +22,11 @@ namespace cheat::features
             bool changed{};
             void update(float& value, float requested);
             void restore(float& value) const;
+        };
+        struct ClassInfo
+        {
+            std::string name;
+            esp::ObjectClass object;
         };
         struct Pickup
         {
@@ -37,7 +43,12 @@ namespace cheat::features
             void restore(SDK::FInterActingObjectInfo* info);
         };
 
+        bool isLoot(const SDK::AInteractingActor& actor, const SDK::FVector& location,
+                    const esp::Names* names);
+
         core::Field<float> m_meters{configPath("prompt_meters"), 5.0f};
+        std::shared_ptr<esp::NameLoader> m_names = esp::NameLoader::shared();
+        std::unordered_map<const SDK::UClass*, ClassInfo> m_classes;
         sdk::WeakObject<SDK::UInteractingObjectManager> m_manager;
         std::unordered_map<SDK::AInteractingActor*, Pickup> m_pickups;
         std::atomic<int> m_count{0};

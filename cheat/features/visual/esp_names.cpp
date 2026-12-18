@@ -34,6 +34,7 @@ namespace cheat::features::esp
             bool showsName = false;
             std::int64_t textId = 0;
             bool isLore = false;
+            bool isManual = false;
         };
 
         // ESP groups readable props with collectible rewards. Only the latter are loot.
@@ -43,6 +44,17 @@ namespace cheat::features::esp
                     .category = ObjectCategory::collectible,
                     .name = name,
                     .isLore = true};
+        }
+
+        constexpr FamilyRule manual(std::string_view keyword, std::string_view name,
+                                    std::int64_t textId)
+        {
+            return {.keyword = keyword,
+                    .category = ObjectCategory::chest,
+                    .name = name,
+                    .showsName = true,
+                    .textId = textId,
+                    .isManual = true};
         }
 
         // First keyword in the class name wins, so specific classes precede the families containing
@@ -55,9 +67,9 @@ namespace cheat::features::esp
             {"ChestLightPillarSuperRare", ObjectCategory::chest, "Super Rare Chest", true},
             {"ChestLightPillarRare", ObjectCategory::chest, "Rare Chest", true},
             {"SkyChesh", ObjectCategory::chest, "Sky Chest", true},
-            {"MailBox", ObjectCategory::chest, "Postbox", true, 1810100106},
-            {"SafeBox", ObjectCategory::chest, "Safe", true, 1831300007},
-            {"SteelSafe", ObjectCategory::chest, "Safe", true, 1831300007},
+            manual("MailBox", "Postbox", 1810100106),
+            manual("SafeBox", "Safe", 1831300007),
+            manual("SteelSafe", "Safe", 1831300007),
             {"Puzzle", ObjectCategory::puzzle},
             {"ConnectWire", ObjectCategory::puzzle},
             {"PressurePlate", ObjectCategory::puzzle},
@@ -359,6 +371,7 @@ namespace cheat::features::esp
                 .showsName = rule.showsName,
                 .textId = rule.textId,
                 .isLore = rule.isLore,
+                .isManual = rule.isManual,
             };
         }
         return {.name = readableName(className)};
@@ -762,6 +775,20 @@ namespace cheat::features::esp
         return actor.bInDestroyState ||
                std::ranges::find(m_collectedStates, actor.InteractingObjectCurrentStateIndex) !=
                    m_collectedStates.end();
+    }
+
+    Interactable describe(const ObjectClass& type, std::string_view className, std::int64_t entryId,
+                          const SDK::FVector& location, const Names* names)
+    {
+        Interactable result{.category = type.category, .label = type.name};
+        if (names) result.bound = names->bind(className, entryId, location);
+        if (const CollectionLabel* collection = result.bound.collection)
+        {
+            result.category = collection->category;
+            result.label = result.bound.exact ? collection->label : collection->name;
+        }
+        result.isLoot = !type.isLore && !type.isManual && isLootCategory(result.category);
+        return result;
     }
 
     std::shared_ptr<NameLoader> NameLoader::shared()

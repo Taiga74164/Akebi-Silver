@@ -2,14 +2,12 @@
 
 #include "cheat/features/world/instant_inspect.h"
 
+#include "cheat/features/lua_modules.h"
 #include "cheat/features/register.h"
 #include "core/ui/notify.h"
 #include "sdk/lua.h"
 
 #include <cmath>
-#include <deque>
-#include <initializer_list>
-#include <unordered_set>
 
 namespace cheat::features
 {
@@ -26,59 +24,19 @@ namespace cheat::features
         // How often the timers are checked for the game having reloaded them.
         constexpr float checkInterval = 1.0f;
         constexpr float searchInterval = 5.0f;
-        constexpr std::size_t maxSearchDepth = 3;
-        constexpr std::size_t maxSearchTables = 2000;
 
-        std::uintptr_t tableField(std::uintptr_t table, std::string_view key)
-        {
-            const sdk::lua::Value value = sdk::lua::field(table, key);
-            return value.tag == sdk::lua::Tag::table ? value.object() : 0;
-        }
-
-        std::uintptr_t follow(std::uintptr_t table, std::initializer_list<std::string_view> path)
-        {
-            for (const std::string_view key : path)
-            {
-                if (!table) return 0;
-                table = tableField(table, key);
-            }
-            return table;
-        }
+        using lua_modules::follow;
+        using lua_modules::tableField;
 
         bool isExposeSystem(std::uintptr_t table)
         {
             return table && sdk::lua::field(table, progressKey).number().has_value();
         }
 
-        // The ModuleManager field holding the main module is unknown, so the table whose SubModules
-        // include ExposeModule is searched for.
-        std::uintptr_t findSubModules(std::uintptr_t root)
-        {
-            std::deque<std::pair<std::uintptr_t, std::size_t>> pending{{root, 0}};
-            std::unordered_set<std::uintptr_t> seen{root};
-            while (!pending.empty() && seen.size() < maxSearchTables)
-            {
-                const auto [table, depth] = pending.front();
-                pending.pop_front();
-                if (const std::uintptr_t subModules = tableField(table, "SubModules");
-                    subModules && tableField(subModules, "ExposeModule"))
-                    return subModules;
-                if (depth == maxSearchDepth) continue;
-                for (const sdk::lua::Entry& entry : sdk::lua::entries(table))
-                {
-                    if (entry.value.tag == sdk::lua::Tag::table &&
-                        seen.insert(entry.value.object()).second)
-                        pending.emplace_back(entry.value.object(), depth + 1);
-                }
-            }
-            return 0;
-        }
-
         std::uintptr_t findExposeSystem(std::uintptr_t globalState)
         {
-            const std::uintptr_t manager =
-                follow(sdk::lua::globals(globalState), {"_SP", "ModuleManager"});
-            const std::uintptr_t subModules = manager ? findSubModules(manager) : 0;
+            const std::uintptr_t subModules =
+                lua_modules::findSubModules(globalState, "ExposeModule");
             if (!subModules) return 0;
 
             for (const std::uintptr_t candidate : {

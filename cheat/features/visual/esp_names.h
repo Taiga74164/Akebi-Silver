@@ -56,6 +56,23 @@ namespace cheat::features::esp
     };
     inline constexpr std::size_t objectCategoryCount = 10;
 
+    // The categories a player takes something from.
+    constexpr bool isLootCategory(ObjectCategory category)
+    {
+        switch (category)
+        {
+        case ObjectCategory::chest:
+        case ObjectCategory::crate:
+        case ObjectCategory::material:
+        case ObjectCategory::food:
+        case ObjectCategory::collectible:
+        case ObjectCategory::drop:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     struct ObjectClass
     {
         ObjectCategory category = ObjectCategory::other;
@@ -65,6 +82,8 @@ namespace cheat::features::esp
         // c_en ID of the name on the interaction prompt, where one is known.
         std::int64_t textId = 0;
         bool isLore = false;
+        // Opens a panel that needs the player, such as a safe's combination.
+        bool isManual = false;
     };
 
     // Category and readable name from an interactable's Blueprint class name alone.
@@ -188,6 +207,20 @@ namespace cheat::features::esp
         std::array<std::int64_t, 3> m_collectedStates{1991, 1992, 1999};
         bool m_hasDisplayNames = false;
     };
+
+    struct Interactable
+    {
+        ObjectCategory category = ObjectCategory::other;
+        std::string label;
+        Names::Bound bound;
+        // Something to take that needs no reading or input from the player.
+        bool isLoot = false;
+    };
+
+    // A live interactable as markers and looting both see it, so a category covers the same
+    // objects in each. Without names, the class alone decides.
+    Interactable describe(const ObjectClass& type, std::string_view className, std::int64_t entryId,
+                          const SDK::FVector& location, const Names* names);
 
     // Loads the names once for every feature that uses them. The features hold it, so the worker
     // is joined when they are destroyed on unload.

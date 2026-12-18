@@ -2,7 +2,6 @@
 
 #include "cheat/features/world/loot_range.h"
 #include "cheat/features/register.h"
-#include "cheat/features/world/loot_kind.h"
 #include <cppsdk/SDK/BP_InteractableActorCollectableBase_classes.hpp>
 #include <cmath>
 
@@ -34,7 +33,7 @@ namespace cheat::features
                    .name = "Loot Range",
                    .section = sections::world,
                    .description =
-                       "Extends reach for known loot on foot. Other prompts stay at normal range."})
+                       "Extends reach for loot on foot. Other prompts stay at normal range."})
     {
     }
 
@@ -121,9 +120,21 @@ namespace cheat::features
         }
     }
 
-    float LootRange::interactionDistance(SDK::AInteractingActor* actor) const
+    bool LootRange::isLoot(const SDK::AInteractingActor& actor, const SDK::FVector& location,
+                           const esp::Names* names)
     {
-        return isEnabled() && m_pickups.contains(actor) ? m_reach : defaultReach;
+        auto type = m_classes.find(actor.Class);
+        if (type == m_classes.end())
+        {
+            std::string name = actor.Class->GetName();
+            esp::ObjectClass object = esp::classifyObject(name);
+            type =
+                m_classes.emplace(actor.Class, ClassInfo{std::move(name), std::move(object)}).first;
+        }
+        const ClassInfo& info = type->second;
+        if (info.object.isLore || info.object.isManual) return false;
+        return esp::describe(info.object, info.name, actor.InteractingObjectTypeID, location, names)
+            .isLoot;
     }
 
     void LootRange::onTick(float)
@@ -136,6 +147,8 @@ namespace cheat::features
             return onDisable();
 
         m_manager = objects;
+        m_names->update();
+        const std::shared_ptr<const esp::Names> names = m_names->names();
         const float reach = reachCm(m_meters.get());
         if (reach != m_reach)
         {
@@ -184,7 +197,7 @@ namespace cheat::features
             if (added)
             {
                 // Classify once on entry, before writing either distance cache.
-                if (loot::classify(actor->Class->GetName()) == loot::Kind::none) continue;
+                if (!isLoot(*actor, origin + delta, names.get())) continue;
                 it = m_pickups
                          .emplace(actor,
                                   Pickup{actor, entry.Key(), actor->bEnablePlayerDistanceCache})
@@ -258,6 +271,7 @@ namespace cheat::features
         for (auto& [actor, pickup] : m_pickups)
             pickup.restore(nullptr);
         m_pickups.clear();
+        m_classes.clear();
         m_manager = {};
         m_count = 0;
         m_reach = 0;

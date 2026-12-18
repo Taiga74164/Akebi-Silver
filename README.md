@@ -85,8 +85,8 @@
 | **Auto Skip Dialogue** | Advance dialogue at a configurable interval and stop at choices. |
 | **Auto Skip Story** | Skip a story segment and confirm its summary. |
 | **Fast Cinematics** | Jump to the end of videos and speed up scripted scenes. |
-| **Loot Range** | Set the pickup radius to 3–100 metres for recognized loot. |
-| **Auto Loot** | Collect visible pickups on foot. Choose food and drinks, crates, chests, or materials and drops. |
+| **Loot Range** | Set the pickup radius to 3–100 metres for loot. |
+| **Auto Loot** | Take nearby loot on foot. Choose chests, crates and packages, food and gifts, materials, collectibles or loot drops; the categories match the overlay markers. Safes, postboxes, books and letters stay manual. |
 | **Time of Day** | Set the time and weather outside scripted scenes. |
 
 ### ESP
@@ -98,7 +98,7 @@ Set a maximum distance, hide opened or collected items, and choose a color for e
 - **World filters** cover chests and safes, crates and packages, materials, food and gifts, collectibles and lore, drops, puzzles, waypoints, NPCs and other interactables.
 - **Monster filters** separate overworld and battle enemies. Show all tiers, elites and bosses, or bosses only.
 
-ESP filters change what you see. Auto Loot has its own pickup filters.
+ESP filters change what you see. Auto Loot has its own toggles for the same loot categories.
 
 ### Visual
 
