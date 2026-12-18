@@ -247,7 +247,9 @@ namespace core::input
 
         auto restore = std::exchange(g_restore, std::nullopt);
         if (!bounds || !restore) return;
-        PostMessageW(g_window, WM_SETCURSOR, reinterpret_cast<WPARAM>(g_window),
+        PostMessageW(g_window,
+                     WM_SETCURSOR,
+                     reinterpret_cast<WPARAM>(g_window),
                      MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
         const auto rect = restore->restore(*bounds);
         if (!rect) return;
