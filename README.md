@@ -106,6 +106,7 @@ ESP filters change what you see. Auto Loot has its own pickup filters.
 | --- | --- |
 | **Custom UID Text** | Replace the UID label on the HUD. Clear the text to restore it. |
 | **Camera FOV** | Offset the camera's field of view in degrees. |
+| **FPS Unlock** | Set the frame rate cap, or remove it. V-Sync still limits the rate. |
 | **Hide Damage Numbers** | Hide floating damage and healing values. |
 
 ### Settings

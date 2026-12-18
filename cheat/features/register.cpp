@@ -26,6 +26,7 @@
 #include "cheat/features/player/super_armor.h"
 #include "cheat/features/visual/camera_fov.h"
 #include "cheat/features/visual/esp.h"
+#include "cheat/features/visual/fps_unlock.h"
 #include "cheat/features/visual/uid_text.h"
 #include "cheat/features/visual/hide_damage_numbers.h"
 #include "cheat/features/world/auto_loot.h"
@@ -97,6 +98,7 @@ namespace cheat
         addSection({.id = sections::visual, .name = "Visual", .icon = ICON_FA_EYE});
         add<features::UidText>();
         add<features::CameraFov>();
+        add<features::FpsUnlock>();
         add<features::HideDamageNumbers>();
     }
 
