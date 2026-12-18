@@ -33,6 +33,7 @@
 #include "cheat/features/world/auto_skip_cutscene.h"
 #include "cheat/features/world/auto_skip_dialogue.h"
 #include "cheat/features/world/cinematics.h"
+#include "cheat/features/world/freeze_world.h"
 #include "cheat/features/world/game_speed.h"
 #include "cheat/features/world/instant_inspect.h"
 #include "cheat/features/world/loot_range.h"
@@ -80,6 +81,7 @@ namespace cheat
 
         addSection({.id = sections::world, .name = "World", .icon = ICON_FA_EARTH_AMERICAS});
         add<features::GameSpeed>();
+        add<features::FreezeWorld>();
         add<features::InstantInspect>();
         add<features::AutoPuzzle>();
         add<features::AutoSkipDialogue>();

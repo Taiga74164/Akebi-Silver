@@ -79,6 +79,7 @@
 | Feature | What it does |
 | --- | --- |
 | **Game Speed** | Change the game speed. The adjustment pauses in combat by default. |
+| **Freeze World** | Stop everything except you while out of combat. |
 | **Instant Inspect** | Complete inspections as soon as they begin. |
 | **Auto Puzzle** | Show safe combinations, align lockpicks and guide Wallborne Maze balls. Adjust **Safe code size** from 20 to 64 px (default 36 px). Enter codes and turn locks manually. |
 | **Auto Skip Dialogue** | Advance dialogue at a configurable interval and stop at choices. |
