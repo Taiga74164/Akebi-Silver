@@ -14,6 +14,7 @@
 #include "cheat/features/movement/marker_teleport.h"
 #include "cheat/features/movement/mount_stamina.h"
 #include "cheat/features/movement/no_clip.h"
+#include "cheat/features/movement/no_world_boundary.h"
 #include "cheat/features/movement/player_speed.h"
 #include "cheat/features/movement/teleport.h"
 #include "cheat/features/movement/teleport_route.h"
@@ -56,6 +57,7 @@ namespace cheat
 
         addSection({.id = sections::movement, .name = "Movement", .icon = ICON_FA_PERSON_RUNNING});
         add<features::NoClip>();
+        add<features::NoWorldBoundary>();
         add<features::PlayerSpeed>();
         add<features::MountStamina>();
 
