@@ -86,7 +86,7 @@
 | **Auto Skip Story** | Skip a story segment and confirm its summary. |
 | **Fast Cinematics** | Jump to the end of videos and speed up scripted scenes. |
 | **Loot Range** | Set the pickup radius to 3–100 metres for loot. |
-| **Auto Loot** | Take nearby loot on foot. Choose chests, crates and packages, food and gifts, materials, collectibles or loot drops; the categories match the overlay markers. Safe boxes count as chests. Combination safes belong to Auto Puzzle; postboxes, books and letters stay manual. |
+| **Auto Loot** | Take nearby loot on foot. Choose chests, crates and packages, food and gifts, materials, collectibles or loot drops; the categories match the overlay markers. Safe boxes and postboxes count as chests. Postboxes and loot drops within 7 metres are absorbed without the Focus ability. Combination safes belong to Auto Puzzle; books and letters stay manual. |
 | **Time of Day** | Set the time and weather outside scripted scenes. |
 
 ### ESP
