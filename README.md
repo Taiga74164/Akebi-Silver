@@ -93,7 +93,7 @@
 
 **Overlay markers** can show names, distances, lines and boxes. Adjust label size (12–32 px), add a dark label background, and set line and box thickness independently (1–6 px). The sample marker previews changes as you make them.
 
-Set a maximum distance, hide opened or collected items, and choose a color for each category.
+Set a maximum distance, hide opened, collected or solved objects, and choose a color for each category.
 
 - **World filters** cover chests and postboxes, crates and packages, materials, food and gifts, collectibles and lore, drops, puzzles and safes, waypoints, NPCs, rails and hooks, clues and notices, and other interactables. Objects without a name rule are sorted by the game's own content folders.
 - **Monster filters** separate overworld and battle enemies. Show all tiers, elites and bosses, or bosses only.

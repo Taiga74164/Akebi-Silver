@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cheat/features/lua_modules.h"
 #include "cheat/features/visual/esp_names.h"
 
 #include <imgui.h>
@@ -50,7 +51,7 @@ namespace cheat::features
             esp::ObjectCategory category = esp::ObjectCategory::other;
             // C_MonsterTypeTable.MonsterTier: 1 normal, 2 elite, 3 boss.
             std::int64_t tier = 0;
-            // Opened or picked up.
+            // Opened, picked up, or a piece of a finished puzzle.
             bool collected = false;
             std::string label;
             SDK::FVector location;
@@ -117,6 +118,9 @@ namespace cheat::features
         void addBattleMonsters(const View& view, const Settings& settings, const esp::Names* names);
         void labelInteractable(Entity& entity, const SDK::AInteractingActor& actor,
                                const ClassInfo& type, const esp::Names& names);
+        void readSolvedPieces();
+        bool isTaken(const SDK::AInteractingActor& actor);
+        void learnTakenStates();
         void measure(Entity& entity, const SDK::AActor* actor, const Settings& settings) const;
         void updateMonsters();
         void publish(const View& view, const Settings& settings);
@@ -185,17 +189,27 @@ namespace cheat::features
                                                IM_COL32(255, 70, 70, 255)};
 
         std::shared_ptr<esp::NameLoader> m_names = esp::NameLoader::shared();
+        std::shared_ptr<LuaState> m_lua = LuaState::shared();
 
         // Game thread.
         std::unordered_map<const SDK::UClass*, ClassInfo> m_classes;
         std::vector<Entity> m_entities;
         const SDK::UWorld* m_world = nullptr;
         float m_sinceRefresh = 0.0f;
+        lua_modules::System m_puzzleManager;
+        lua_modules::System m_stateFlows;
+        // InteractingObjectInstanceIDs of the pieces of finished puzzles, as of the last refresh.
+        std::unordered_set<std::int32_t> m_solvedPieces;
+        // By InteractingObjectTypeID: the states its flow only reaches after a pickup.
+        std::unordered_map<std::int32_t, std::vector<std::int32_t>> m_takenStates;
+        // Instance to type, for the types of this refresh whose flow has not been read.
+        std::unordered_map<std::int32_t, std::int32_t> m_unreadFlows;
         // Diagnostics, one line per cluster member, class and state change.
         std::unordered_set<std::int64_t> m_loggedMonsters;
         std::unordered_set<const SDK::UClass*> m_loggedClasses;
         std::unordered_map<std::int32_t, std::int32_t> m_states;
         int m_stateChangesLogged = 0;
+        std::size_t m_takenLogged = 0;
 
         std::mutex m_frameMutex;
         std::shared_ptr<const Frame> m_frame;

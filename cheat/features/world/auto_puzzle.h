@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cheat/features/lua_state.h"
+#include "cheat/features/lua_modules.h"
 #include "cheat/features/visual/esp_names.h"
 
 namespace cheat::features
@@ -19,16 +19,8 @@ namespace cheat::features
         void request();
         void attempt(bool manual);
         void finishLookup();
-        struct LuaSystem
-        {
-            std::uintptr_t table = 0;
-            std::chrono::steady_clock::time_point nextSearch{};
-        };
-
         void turnLock();
         bool holdTurn(bool pressed);
-        std::uintptr_t luaSystem(LuaSystem& cached, std::string_view module,
-                                 std::string_view system, std::string_view member);
         std::uintptr_t stateFlowMap();
         std::uintptr_t livePuzzle(std::int64_t uid);
         std::string solveRules(SDK::USPPuzzleSystem& puzzles,
@@ -60,8 +52,8 @@ namespace cheat::features
         std::chrono::steady_clock::time_point m_pressed{};
         std::chrono::steady_clock::time_point m_nextPress{};
 
-        LuaSystem m_manager;
-        LuaSystem m_stateFlows;
+        lua_modules::System m_manager;
+        lua_modules::System m_stateFlows;
         std::int64_t m_rulePuzzle = 0;
         int m_ruleTries = 0;
         std::chrono::steady_clock::time_point m_nextRules{};

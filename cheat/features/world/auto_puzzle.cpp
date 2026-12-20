@@ -2,7 +2,6 @@
 
 #include "cheat/features/world/auto_puzzle.h"
 
-#include "cheat/features/lua_modules.h"
 #include "cheat/features/register.h"
 #include "cheat/features/umg.h"
 #include "core/ui/notify.h"
@@ -37,8 +36,12 @@ namespace cheat::features
         // Built into every puzzle rule set.
         constexpr std::int32_t finishAction = 0;
         constexpr std::int32_t alwaysMetCondition = 0;
-        // SMC_Common_Puzzle.PuzzleStateType.Playing
+        // SMC_Common_Puzzle.PuzzleStateType
         constexpr double playingState = 6;
+        constexpr double finishedState = 7;
+        constexpr double finishingState = 8;
+        // SMC_Common_Puzzle.PuzzleInitStateType.Finish
+        constexpr std::int64_t loadedFinished = 2;
         constexpr double arrivedDistance = 1.0;
 
         struct Flow
@@ -600,6 +603,16 @@ namespace cheat::features
             }
         }
 
+        // Finished in this session, or created as finished because it was solved in an earlier one
+        // and not started again since.
+        bool isSolved(std::uintptr_t livePuzzle)
+        {
+            const auto state = sdk::lua::field(livePuzzle, "PuzzleState").number();
+            if (state == finishedState || state == finishingState) return true;
+            return state != playingState &&
+                   sdk::lua::field(livePuzzle, "PuzzleInitState").integer() == loadedFinished;
+        }
+
         std::string joined(const std::vector<std::string>& lines)
         {
             std::string text;
@@ -740,9 +753,11 @@ namespace cheat::features
                 }
             }
         }
+        const bool solved = !code.empty() && isSolved(livePuzzle(id));
         if (id != std::exchange(m_loggedId, id) && id)
-            LOG_INFO("Auto Puzzle: instance {}, safe match {}", id, !code.empty());
-        m_code = code.empty() ? -1 : std::stoi(code);
+            LOG_INFO(
+                "Auto Puzzle: instance {}, safe match {}, solved {}", id, !code.empty(), solved);
+        m_code = code.empty() || solved ? -1 : std::stoi(code);
 
         SDK::ASPLockpickingActor* lock = nullptr;
         SDK::AInteractingActor* ball = nullptr;
@@ -885,38 +900,18 @@ namespace cheat::features
         return handled;
     }
 
-    // A system of a Lua sub-module, found once and kept while it still holds the given member.
-    std::uintptr_t AutoPuzzle::luaSystem(LuaSystem& cached, std::string_view module,
-                                         std::string_view system, std::string_view member)
-    {
-        if (cached.table && lua_modules::tableField(cached.table, member)) return cached.table;
-        cached.table = 0;
-        const auto now = Clock::now();
-        if (now < cached.nextSearch) return 0;
-        cached.nextSearch = now + 5s;
-        m_lua->request();
-        if (m_lua->status() != LuaState::Status::found) return 0;
-        cached.table = lua_modules::follow(lua_modules::findSubModules(m_lua->get(), module),
-                                           {module, "SubSystems", system});
-        if (cached.table)
-            LOG_INFO("Auto Puzzle: Lua {} at {:#x}", system, cached.table);
-        else
-            LOG_WARNING("Auto Puzzle: Lua {} not found", system);
-        return cached.table;
-    }
-
     std::uintptr_t AutoPuzzle::stateFlowMap()
     {
         constexpr std::string_view map = "InterActingObjectStateMap";
         return lua_modules::follow(
-            luaSystem(m_stateFlows, "InteractingObjectSubModule", "StateFlowSystem", map), {map});
+            m_stateFlows.get(*m_lua, "InteractingObjectSubModule", "StateFlowSystem", map), {map});
     }
 
     // Lua's entry for a puzzle, started or not, or 0.
     std::uintptr_t AutoPuzzle::livePuzzle(std::int64_t uid)
     {
         const std::uintptr_t manager =
-            luaSystem(m_manager, "PuzzleModule", "PuzzleManager", "ActivePuzzles");
+            m_manager.get(*m_lua, "PuzzleModule", "PuzzleManager", "ActivePuzzles");
         for (const std::string_view list : {"ActivePuzzles", "CurrentPuzzleInstanceList"})
         {
             for (const sdk::lua::Entry& entry :
