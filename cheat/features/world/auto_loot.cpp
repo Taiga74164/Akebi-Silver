@@ -29,7 +29,8 @@ namespace cheat::features
         constexpr std::int64_t leavingState = 3;
         constexpr int systemLogLimit = 8;
         constexpr auto absorbScanInterval = 500ms;
-        // SMC_BW_InteractingObject.AbsorbDistance: how far the Focus absorb reaches.
+        // SMC_BW_InteractingObject.AbsorbDistance: how far the Focus absorb reaches. Loot Range
+        // extends it.
         constexpr double absorbReach = 700.0;
         constexpr std::string_view stateFlowMap = "InterActingObjectStateMap";
         // SMC_BW_InteractingObject.ConditionState
@@ -197,12 +198,13 @@ namespace cheat::features
         if (now < m_absorbScan) return;
         m_absorbScan = now + absorbScanInterval;
 
+        const double reach = std::max<double>(absorbReach, LootRange::reach());
         std::vector<const SDK::AInteractingActor*> nearby;
         for (const auto& entry : objects.InteractingObjectInfoMap)
         {
             const SDK::FInterActingObjectInfo& info = entry.Value();
             const SDK::AInteractingActor* actor = info.InteractingObjectActor;
-            if (actor && (actor->K2_GetActorLocation() - origin).Magnitude() <= absorbReach &&
+            if (actor && (actor->K2_GetActorLocation() - origin).Magnitude() <= reach &&
                 takes(info, names))
                 nearby.push_back(actor);
         }
