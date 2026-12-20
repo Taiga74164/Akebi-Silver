@@ -139,7 +139,7 @@ namespace cheat::features
 
         // Indexed by esp::ObjectCategory.
         std::array<CategorySetting, esp::objectCategoryCount> m_categories{{
-            {"Chests and safes",
+            {"Chests and postboxes",
              {configPath("chests"), true},
              {configPath("chest_color"), IM_COL32(255, 215, 0, 255)}},
             {"Crates and packages",
@@ -157,7 +157,7 @@ namespace cheat::features
             {"Loot drops",
              {configPath("drops"), true},
              {configPath("drop_color"), IM_COL32(255, 255, 140, 255)}},
-            {"Puzzles",
+            {"Puzzles and safes",
              {configPath("puzzles"), true},
              {configPath("puzzle_color"), IM_COL32(90, 200, 255, 255)}},
             {"Waypoints and entrances",
@@ -166,6 +166,12 @@ namespace cheat::features
             {"NPCs",
              {configPath("npcs"), false},
              {configPath("npc_color"), IM_COL32(210, 210, 210, 255)}},
+            {"Rails, hooks and lifts",
+             {configPath("traversal"), false},
+             {configPath("traversal_color"), IM_COL32(150, 190, 255, 255)}},
+            {"Clues and notices",
+             {configPath("clues"), false},
+             {configPath("clue_color"), IM_COL32(255, 190, 120, 255)}},
             {"Other interactables",
              {configPath("other"), false},
              {configPath("other_color"), IM_COL32(170, 170, 170, 255)}},

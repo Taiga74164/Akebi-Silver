@@ -456,7 +456,7 @@ namespace cheat::features
         if (info.kind == Kind::puzzle || info.kind == Kind::interactable)
         {
             info.name = type->GetName();
-            info.object = esp::classifyObject(info.name);
+            info.object = esp::classifyObject(info.name, type->Outer ? type->Outer->GetName() : "");
             if (info.kind == Kind::puzzle) info.object.category = esp::ObjectCategory::puzzle;
         }
         return m_classes.emplace(type, std::move(info)).first->second;
