@@ -46,7 +46,7 @@
 
 | Feature | What it does |
 | --- | --- |
-| **No Clip** | Fly with optional collision removal. Use <kbd>Space</kbd> to rise, <kbd>Ctrl</kbd> to descend and <kbd>Shift</kbd> to boost. |
+| **No Clip** | Fly with optional collision removal. Use <kbd>Space</kbd> to rise, <kbd>Ctrl</kbd> to descend and <kbd>Shift</kbd> to boost. You can interact and loot while flying; mounting is blocked until it is turned off. |
 | **No World Boundary** | Turn off the invisible walls at the edge of the map. |
 | **Player Speed** | Adjust movement speed and choose whether it applies in combat. Switch pace to apply a change. |
 | **Infinite Mount Stamina** | Removes sprint and flight costs while riding. Stamina recovers normally. |
