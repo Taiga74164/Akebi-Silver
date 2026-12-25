@@ -264,9 +264,15 @@ namespace core::input
         g_shouldBlock = std::move(shouldBlockInput);
         g_taskMessage = RegisterWindowMessageW(L"AkebiSilver.Task");
 
+        // user32 is delay-loaded, so &ClipCursor may still be a load thunk in this image.
+        const HMODULE user32 = GetModuleHandleW(L"user32.dll");
         // A request made while the menu is open may be the game's only lock request.
-        hook::create(reinterpret_cast<void*>(&ClipCursor), &clipCursorDetour, g_clipCursor);
-        hook::create(reinterpret_cast<void*>(&SetCursorPos), &setCursorPosDetour, g_setCursorPos);
+        hook::create(reinterpret_cast<void*>(GetProcAddress(user32, "ClipCursor")),
+                     &clipCursorDetour,
+                     g_clipCursor);
+        hook::create(reinterpret_cast<void*>(GetProcAddress(user32, "SetCursorPos")),
+                     &setCursorPosDetour,
+                     g_setCursorPos);
 
         g_originalWndProc = reinterpret_cast<WNDPROC>(
             SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&wndProc)));

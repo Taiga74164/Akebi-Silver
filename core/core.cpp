@@ -43,6 +43,10 @@ namespace core
 
     HWND waitForWindow(const wchar_t* className)
     {
+        // Calling a delay-loaded user32 function would load the DLL; leave that to the game.
+        while (!GetModuleHandleW(L"user32.dll"))
+            std::this_thread::sleep_for(250ms);
+
         const DWORD processId = GetCurrentProcessId();
         while (true)
         {

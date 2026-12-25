@@ -29,7 +29,7 @@
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <!-- Manual mappers resolve imports against already-loaded modules; these may not be loaded in the game yet. -->
-      <DelayLoadDLLs>d3d11.dll;d3d12.dll;dxgi.dll;d3dcompiler_47.dll;imm32.dll;shell32.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d3d11.dll;d3d12.dll;dxgi.dll;d3dcompiler_47.dll;imm32.dll;shell32.dll;user32.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
       <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
