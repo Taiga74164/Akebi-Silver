@@ -8,6 +8,13 @@
 
 namespace cheat::features
 {
+    namespace
+    {
+
+        // Collecting the roots walks all of GObjects.
+        constexpr std::chrono::seconds attemptInterval{5};
+
+    } // namespace
 
     std::shared_ptr<LuaState> LuaState::shared()
     {
@@ -25,8 +32,10 @@ namespace cheat::features
 
     void LuaState::request()
     {
-        if (m_status != Status::idle) return;
-        m_status = Status::searching;
+        if (m_status == Status::searching || m_status == Status::found) return;
+        const auto now = std::chrono::steady_clock::now();
+        if (now < m_nextAttempt) return;
+        m_nextAttempt = now + attemptInterval;
 
         // Collected here because walking GObjects is only safe on the game thread.
         std::vector<std::uintptr_t> roots;
@@ -34,6 +43,9 @@ namespace cheat::features
         { roots.push_back(reinterpret_cast<std::uintptr_t>(&object)); };
         sdk::forEachInstance<SDK::ULuaEnvLocator>(addRoot);
         sdk::forEachInstance<SDK::UUnLuaManager>(addRoot);
+        if (roots.empty() || roots == m_roots) return;
+        m_roots = roots;
+        m_status = Status::searching;
 
         m_worker = std::jthread(
             [this, roots = std::move(roots)](std::stop_token stop)

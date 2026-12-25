@@ -1,9 +1,11 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <thread>
+#include <vector>
 
 namespace cheat::features
 {
@@ -23,7 +25,8 @@ namespace cheat::features
 
         static std::shared_ptr<LuaState> shared();
 
-        // Game thread: starts the search on the first call.
+        // Game thread: starts the search once UnLua objects exist, and again after a failed one
+        // when they have changed.
         void request();
         Status status() const
         {
@@ -38,6 +41,8 @@ namespace cheat::features
         private:
         std::atomic<Status> m_status{Status::idle};
         std::atomic<std::uintptr_t> m_state{0};
+        std::vector<std::uintptr_t> m_roots;
+        std::chrono::steady_clock::time_point m_nextAttempt{};
 
         // Declared last so it is joined before the state it publishes to is destroyed.
         std::jthread m_worker;
