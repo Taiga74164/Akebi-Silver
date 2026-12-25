@@ -12,6 +12,9 @@ namespace core::crash
     {
 
         constexpr DWORD statusHeapCorruption = 0xC0000374;
+        // EH_EXCEPTION_NUMBER and EH_MAGIC_NUMBER1 in the CRT's ehdata.h.
+        constexpr DWORD cppException = 0xE06D7363;
+        constexpr ULONG_PTR cppMagicNumber = 0x19930520;
         constexpr int maxReports = 16;
         constexpr std::size_t stackScanSlots = 128;
         constexpr std::size_t maxStackFrames = 24;
@@ -55,6 +58,53 @@ namespace core::crash
             MEMORY_BASIC_INFORMATION info{};
             return VirtualQuery(reinterpret_cast<LPCVOID>(address), &info, sizeof(info)) &&
                    info.State == MEM_COMMIT && (info.Protect & executableProtection) != 0;
+        }
+
+        bool isOurImage(const void* address)
+        {
+            MEMORY_BASIC_INFORMATION info{};
+            return VirtualQuery(address, &info, sizeof(info)) &&
+                   info.AllocationBase == &__ImageBase;
+        }
+
+        // Without a function table no __except or catch in this image is ever found. The loader
+        // registers it for a normally loaded DLL; manual mappers may not.
+        void registerFunctionTable()
+        {
+            DWORD64 base = 0;
+            if (RtlLookupFunctionEntry(
+                    reinterpret_cast<DWORD64>(&registerFunctionTable), &base, nullptr))
+                return;
+
+            const auto* image = reinterpret_cast<const std::uint8_t*>(&__ImageBase);
+            const auto* headers =
+                reinterpret_cast<const IMAGE_NT_HEADERS*>(image + __ImageBase.e_lfanew);
+            if (__ImageBase.e_magic != IMAGE_DOS_SIGNATURE ||
+                headers->Signature != IMAGE_NT_SIGNATURE)
+            {
+                LOG_WARNING("Image headers were erased; exceptions cannot be handled");
+                return;
+            }
+            const IMAGE_DATA_DIRECTORY& directory =
+                headers->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+            if (!RtlAddFunctionTable(
+                    reinterpret_cast<PRUNTIME_FUNCTION>(reinterpret_cast<std::uintptr_t>(image) +
+                                                        directory.VirtualAddress),
+                    directory.Size / sizeof(RUNTIME_FUNCTION),
+                    reinterpret_cast<DWORD64>(image)))
+                LOG_WARNING("Function table was not registered; exceptions cannot be handled");
+        }
+
+        // _CxxThrowException asks the loader for the image base of the throw info. Without one it
+        // marks the exception as pure MSIL, which native catch blocks ignore.
+        void restoreThrowImage(EXCEPTION_RECORD& record)
+        {
+            if (record.ExceptionCode != cppException || record.NumberParameters < 4 ||
+                record.ExceptionInformation[3] != 0 ||
+                !isOurImage(reinterpret_cast<const void*>(record.ExceptionInformation[2])))
+                return;
+            record.ExceptionInformation[0] = cppMagicNumber;
+            record.ExceptionInformation[3] = reinterpret_cast<ULONG_PTR>(&__ImageBase);
         }
 
         // Manually mapped images are not in the loader list, so fall back to the allocation base.
@@ -115,6 +165,7 @@ namespace core::crash
         // deadlock on its mutex.
         LONG CALLBACK onException(EXCEPTION_POINTERS* info)
         {
+            restoreThrowImage(*info->ExceptionRecord);
             const EXCEPTION_RECORD& record = *info->ExceptionRecord;
             if (!isFatal(record.ExceptionCode) ||
                 !firstReport(reinterpret_cast<std::uintptr_t>(record.ExceptionAddress)))
@@ -153,6 +204,7 @@ namespace core::crash
 
     void install()
     {
+        registerFunctionTable();
         if (!g_handler) g_handler = AddVectoredExceptionHandler(1, &onException);
     }
 
