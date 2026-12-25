@@ -5,16 +5,26 @@
 #include "core/log.h"
 #include "sdk/globals.h"
 
+#include <chrono>
+#include <thread>
+
 namespace sdk
 {
     namespace
     {
 
+        using namespace std::chrono_literals;
+
         constexpr std::int32_t primaryActorTickOffset = 0x28;
+        constexpr auto readyTimeout = 120s;
+        constexpr auto retryInterval = 250ms;
+
+        std::string g_failure;
 
         bool fail(std::string_view reason)
         {
-            LOG_ERROR("SDK check failed: {}", reason);
+            if (g_failure != reason) LOG_INFO("SDK not ready: {}", reason);
+            g_failure = reason;
             return false;
         }
 
@@ -62,11 +72,12 @@ namespace sdk
         {
             try
             {
-                LOG_INFO("Image base 0x{:X}", imageBase());
-                if (!globals::locateObjects()) return fail("GObjects not found");
-                if (!globals::locateNames()) return fail("FNamePool not found");
+                if (!globals::objectArray() && !globals::locateObjects())
+                    return fail("GObjects not found");
+                if (!globals::names() && !globals::locateNames())
+                    return fail("FNamePool not found");
                 if (!validateLayout()) return false;
-                if (!globals::locateProcessEvent())
+                if (!globals::processEvent() && !globals::locateProcessEvent())
                     return fail("ProcessEvent not found in the UObject vtable");
                 if (!globals::bindGeneratedSdk())
                     return fail("the generated SDK in cppsdk does not read GObjects");
@@ -98,9 +109,20 @@ namespace sdk
 
     bool initialize()
     {
-        if (runGuarded(&locateAndValidate)) return true;
-        LOG_ERROR("SDK disabled: engine globals or layouts do not match this game build");
-        return false;
+        LOG_INFO("Image base 0x{:X}", imageBase());
+        // The window opens before the engine has linked its classes and created its instance, so a
+        // failed check only means a different game build once it has had time to pass.
+        const auto deadline = std::chrono::steady_clock::now() + readyTimeout;
+        while (!runGuarded(&locateAndValidate))
+        {
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+                LOG_ERROR("SDK disabled, this game build does not match: {}", g_failure);
+                return false;
+            }
+            std::this_thread::sleep_for(retryInterval);
+        }
+        return true;
     }
 
 } // namespace sdk

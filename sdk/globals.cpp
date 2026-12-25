@@ -67,6 +67,14 @@ namespace sdk::globals
             return it == regions.end() ? nullptr : &*it;
         }
 
+        bool isInaccessibleImagePage(std::uintptr_t address)
+        {
+            MEMORY_BASIC_INFORMATION info{};
+            return VirtualQuery(reinterpret_cast<void*>(address), &info, sizeof(info)) &&
+                   reinterpret_cast<std::uintptr_t>(info.AllocationBase) == imageBase() &&
+                   info.State == MEM_COMMIT && (info.Protect & (PAGE_GUARD | PAGE_NOACCESS));
+        }
+
         template <class Match>
         std::uintptr_t scanWritable(Match&& match)
         {
@@ -250,6 +258,8 @@ namespace sdk::globals
             const std::uintptr_t function =
                 memory::read<std::uintptr_t>(vtable + index * sizeof(void*)).value_or(0);
             const Region* region = regionOf(regions, function);
+            // Code pages stay inaccessible until the game first runs them.
+            if (!region && isInaccessibleImagePage(function)) continue;
             if (!region || !(region->protection & executableProtection)) break;
             if (isProcessEvent(function, region->end - function))
             {
