@@ -28,8 +28,9 @@
 #include "cheat/features/visual/esp.h"
 #include "cheat/features/visual/fps_unlock.h"
 #include "cheat/features/visual/free_camera.h"
-#include "cheat/features/visual/uid_text.h"
 #include "cheat/features/visual/hide_damage_numbers.h"
+#include "cheat/features/visual/uid_text.h"
+#include "cheat/features/visual/welcome_popup.h"
 #include "cheat/features/world/auto_loot.h"
 #include "cheat/features/world/auto_puzzle.h"
 #include "cheat/features/world/auto_skip_cutscene.h"
@@ -102,6 +103,9 @@ namespace cheat
         add<features::FreeCamera>();
         add<features::FpsUnlock>();
         add<features::HideDamageNumbers>();
+
+        // Built-in popup with no menu panel.
+        add<features::WelcomePopup>();
     }
 
 } // namespace cheat
