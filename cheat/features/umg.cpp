@@ -18,6 +18,23 @@ namespace cheat::features::umg
             return handlers;
         }
 
+        const void* member(const SDK::UObject* object, std::string_view name,
+                           std::string_view propertyClass)
+        {
+            for (const SDK::UStruct* type = object ? object->Class : nullptr; type;
+                 type = type->SuperStruct)
+            {
+                for (const SDK::FField* field = type->ChildProperties; field; field = field->Next)
+                {
+                    if (field->Name.ToString() != name) continue;
+                    if (field->ClassPrivate->Name.ToString() != propertyClass) return nullptr;
+                    return reinterpret_cast<const std::uint8_t*>(object) +
+                           static_cast<const SDK::FProperty*>(field)->Offset;
+                }
+            }
+            return nullptr;
+        }
+
     } // namespace
 
     SDK::UWidget* visibleRoot(SDK::UWidget* widget)
@@ -62,6 +79,18 @@ namespace cheat::features::umg
     bool isClickable(SDK::UButton* button)
     {
         return button && button->GetIsEnabled() && isShown(button);
+    }
+
+    SDK::UWidget* child(SDK::UUserWidget* widget, std::string_view name)
+    {
+        const void* value = member(widget, name, "ObjectProperty");
+        return value ? sdk::cast<SDK::UWidget>(*static_cast<SDK::UObject* const*>(value)) : nullptr;
+    }
+
+    const ClickEvent* clickEvent(SDK::UWidget* widget, std::string_view name)
+    {
+        return static_cast<const ClickEvent*>(
+            member(widget, name, "MulticastInlineDelegateProperty"));
     }
 
     std::optional<std::wstring> readText(const SDK::FText& text)

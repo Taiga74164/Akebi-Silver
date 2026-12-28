@@ -10,6 +10,8 @@
 #include "cheat/features/combat/enemy_vacuum.h"
 #include "cheat/features/combat/kill_aura.h"
 #include "cheat/features/combat/no_skill_cooldown.h"
+#include "cheat/features/gambit/gambit_auto_play.h"
+#include "cheat/features/gambit/gambit_modifiers.h"
 #include "cheat/features/movement/loot_teleport.h"
 #include "cheat/features/movement/marker_teleport.h"
 #include "cheat/features/movement/mount_stamina.h"
@@ -92,6 +94,10 @@ namespace cheat
         add<features::LootRange>();
         add<features::AutoLoot>();
         add<features::TimeOfDay>();
+
+        addSection({.id = sections::gambit, .name = "Scarlet Gambit", .icon = ICON_FA_DICE});
+        add<features::GambitAutoPlay>();
+        add<features::GambitModifiers>();
 
         addSection({.id = sections::esp, .name = "ESP", .icon = ICON_FA_CROSSHAIRS});
         add<features::Esp>();

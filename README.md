@@ -30,7 +30,7 @@
 
 ## Features
 
-[Player](#player) · [Movement](#movement) · [Teleport](#teleport) · [Combat](#combat) · [World](#world) · [ESP](#esp) · [Visual](#visual) · [Settings](#settings)
+[Player](#player) · [Movement](#movement) · [Teleport](#teleport) · [Combat](#combat) · [World](#world) · [Scarlet Gambit](#scarlet-gambit) · [ESP](#esp) · [Visual](#visual) · [Settings](#settings)
 
 ### Player
 
@@ -88,6 +88,13 @@
 | **Loot Range** | Set the pickup radius to 3–100 metres for loot. |
 | **Auto Loot** | Take nearby loot on foot. Choose chests, crates and packages, food and gifts, materials, collectibles or loot drops; the categories match the overlay markers. Safe boxes and postboxes count as chests. Postboxes and loot drops are absorbed without the Focus ability, within 7 metres or the Loot Range radius when that is on. Combination safes belong to Auto Puzzle; books and letters stay manual. |
 | **Time of Day** | Set the time and weather outside scripted scenes. |
+
+### Scarlet Gambit
+
+| Feature | What it does |
+| --- | --- |
+| **Auto Play** | Play the card game through its own buttons. It knows the coming draws and aims for the fewest plays or the highest single hand. It can also only show the best move. By default it leaves the shop and the choice to enter Nightmare rounds to you. |
+| **Modifiers** | Multiply hand values, deal extra hand cards, keep plays and discards from running out and speed up animations. The server receives the final scores. |
 
 ### ESP
 
