@@ -3,6 +3,7 @@
 #include <cppsdk/SDK/UMG_classes.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 
 // UMG widgets, read through their reflected members. Game thread only.
 namespace cheat::features::umg
@@ -16,6 +17,10 @@ namespace cheat::features::umg
     // Visible at every level, under a viewport root or the active persistent UI.
     bool isShown(SDK::UWidget* widget);
     bool isClickable(SDK::UButton* button);
+    // Members of a widget Blueprint by name, for Blueprints without a generated class. Null when
+    // the class has no such member.
+    SDK::UWidget* child(SDK::UUserWidget* widget, std::string_view member);
+    const ClickEvent* clickEvent(SDK::UWidget* widget, std::string_view member);
     std::optional<std::wstring> readText(const SDK::FText& text);
 
     // Runs the handlers bound to a click event the way a click does, without Slate input.

@@ -10,6 +10,7 @@ namespace cheat
         inline constexpr const char* teleport = "teleport";
         inline constexpr const char* combat = "combat";
         inline constexpr const char* world = "world";
+        inline constexpr const char* gambit = "gambit";
         inline constexpr const char* esp = "esp";
         inline constexpr const char* visual = "visual";
     } // namespace sections
